@@ -38,6 +38,9 @@ async function loadData() {
     state.products = products;
     setSyncStatus('synced');
     render();
+    // השוואת הסל מתעדכנת רק כשהמוצרים המקושרים או הכמויות השתנו
+    const sig = products.filter(p => p.barcode).map(p => p.barcode + 'x' + p.quantity).sort().join(',');
+    if (sig !== lastCompareSig) { lastCompareSig = sig; loadCompare(); }
   } catch (err) {
     console.error(err);
     setSyncStatus('offline');
@@ -70,7 +73,7 @@ function render() {
     return;
   }
 
-  let html = '';
+  let html = '<div id="compareCard">' + compareCardHtml() + '</div>';
   const sortedCategories = [...state.categories].sort((a, b) => a.sort_order - b.sort_order);
   for (const cat of sortedCategories) {
     const items = state.products.filter(p => p.category_id === cat.id);
@@ -129,6 +132,67 @@ function render() {
   bindEvents();
   updateReceipt();
 }
+
+// ============================================
+// השוואת סל בין רשתות (לפי הסניפים שנבחרו בהגדרות)
+// ============================================
+const COMPARE_CHAIN_LABELS = { rami_levy: 'רמי לוי', yohananof: 'יוחננוף', shufersal: 'שופרסל', victory: 'ויקטורי', yesh_hesed: 'יש חסד' };
+let compareData = null;       // null = עוד לא נטען
+let compareOpen = false;
+let lastCompareSig = null;
+
+function compareCardHtml() {
+  const ws = getWorkspaceById(getActiveWorkspace());
+  if (!ws || !(ws.shop_stores || []).length) {
+    return `<a class="compare-card compare-empty" href="settings.html">
+      <span class="compare-title">כמה הסל הזה עולה בכל רשת?</span>
+      <span class="compare-sub">בחרו עיר וסניפים בהגדרות ‹</span></a>`;
+  }
+  const linked = state.products.filter(p => p.barcode).length;
+  const total = state.products.length;
+  if (!linked) {
+    return `<a class="compare-card compare-empty" href="edit.html">
+      <span class="compare-title">השוואת מחירים בין הרשתות</span>
+      <span class="compare-sub">קשרו מוצרים בסופר במסך העריכה (לחיצה על מוצר) ‹</span></a>`;
+  }
+  if (!compareData) return '<div class="compare-card"><span class="compare-sub">מחשבים מחירים...</span></div>';
+  const rows = compareData.filter(r => r.total != null);
+  if (!rows.length) return '<div class="compare-card"><span class="compare-sub">אין עדיין מחירים לסניפים שלכם. הם יתעדכנו הלילה.</span></div>';
+  const best = rows[0];
+  const worst = rows[rows.length - 1];
+  const save = Number(worst.total) - Number(best.total);
+  const list = rows.map((r, i) => `
+      <div class="compare-row ${i === 0 ? 'best' : ''}">
+        <span class="compare-chain">${escapeHtml(COMPARE_CHAIN_LABELS[r.chain] || r.chain)}</span>
+        <span class="compare-missing">${r.items_missing ? `חסרים ${r.items_missing}` : ''}</span>
+        <span class="compare-total">₪${formatPrice(Number(r.total))}</span>
+      </div>`).join('');
+  return `<div class="compare-card ${compareOpen ? 'open' : ''}" id="compareToggle">
+      <span class="compare-title">הכי זול היום: ${escapeHtml(COMPARE_CHAIN_LABELS[best.chain] || best.chain)} ₪${formatPrice(Number(best.total))}</span>
+      <span class="compare-sub">${save > 0.5 ? `חיסכון של ₪${formatPrice(save)} מול היקרה · ` : ''}לפי ${linked} מתוך ${total} מוצרים מקושרים ${compareOpen ? '▴' : '▾'}</span>
+      <div class="compare-list">${list}
+        <p class="compare-note">מחירי מדף מהסניפים שבחרתם, בלי מבצעים ומועדון. מוצר שחסר ברשת לא נספר בסכום שלה.</p>
+      </div>
+    </div>`;
+}
+
+async function loadCompare() {
+  const ws = getActiveWorkspace();
+  const w = getWorkspaceById(ws);
+  if (!w || !(w.shop_stores || []).length || !state.products.some(p => p.barcode)) return;
+  const { data, error } = await supabaseClient.rpc('basket_compare', { p_ws: ws });
+  if (error) { console.error(error); return; }
+  compareData = data || [];
+  const el = document.getElementById('compareCard');
+  if (el) el.innerHTML = compareCardHtml();
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#compareToggle')) return;
+  compareOpen = !compareOpen;
+  const el = document.getElementById('compareCard');
+  if (el) el.innerHTML = compareCardHtml();
+});
 
 function productRow(p) {
   const qty = Number(p.quantity) || 1;

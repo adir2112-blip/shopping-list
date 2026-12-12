@@ -105,9 +105,26 @@
       <input class="modal-input" id="editProductQty" placeholder="כמות" inputmode="decimal" style="flex:1;">
       <input class="modal-input" id="editProductPrice" placeholder="מחיר ₪" inputmode="decimal" style="flex:1;">
     </div>
+    <button type="button" class="link-product-btn" id="linkProductBtn"></button>
     <div class="modal-actions">
       <button class="modal-btn secondary" id="cancelEditProduct">ביטול</button>
       <button class="modal-btn primary" id="confirmEditProduct">שמירה</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: link product to a real supermarket item (price compare) -->
+<div class="modal-backdrop" id="linkModal">
+  <div class="modal-sheet link-sheet">
+    <div class="modal-title">קישור למוצר בסופר</div>
+    <p class="edit-hint" style="margin-top:-6px;">בחרו את המוצר המדויק שאתם קונים, וכך נוכל להשוות את המחיר שלו בין הרשתות.</p>
+    <div class="modal-row">
+      <input class="modal-input" id="linkSearch" placeholder="לדוגמה: חלב תנובה 3%" autocomplete="off">
+    </div>
+    <div class="link-results" id="linkResults"></div>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" id="closeLinkModal">סגירה</button>
+      <button class="modal-btn danger" id="unlinkBtn" style="display:none;">ביטול הקישור</button>
     </div>
   </div>
 </div>

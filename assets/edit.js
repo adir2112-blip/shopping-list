@@ -784,14 +784,17 @@ const editProductName = document.getElementById('editProductName');
 const editProductQty = document.getElementById('editProductQty');
 const editProductPrice = document.getElementById('editProductPrice');
 let editingProductId = null;
+let editingBarcode = null; // הברקוד שנבחר במודל (נשמר רק בלחיצה על שמירה)
 
 function openProductEditModal(productId) {
   const product = state.products.find(p => p.id === productId);
   if (!product) return;
   editingProductId = productId;
+  editingBarcode = product.barcode || null;
   editProductName.value = product.name;
   editProductQty.value = formatQuantity(product.quantity);
   editProductPrice.value = Number(product.price).toFixed(2);
+  renderLinkButton();
   editProductModal.classList.add('open');
   setTimeout(() => editProductName.focus(), 100);
 }
@@ -820,13 +823,115 @@ document.getElementById('confirmEditProduct').addEventListener('click', async ()
   product.price = price;
 
   try {
-    await DataLayer.updateProduct(editingProductId, { name, quantity: qty, price });
+    product.barcode = editingBarcode;
+    await DataLayer.updateProduct(editingProductId, { name, quantity: qty, price, barcode: editingBarcode });
     editProductModal.classList.remove('open');
     render();
   } catch (err) {
     console.error(err);
     showToast('שגיאה בשמירה');
   }
+});
+
+// ============================================
+// קישור מוצר לפריט אמיתי בסופר (להשוואת מחירים)
+// ============================================
+const PRICE_CHAIN_LABELS = { rami_levy: 'רמי לוי', yohananof: 'יוחננוף', shufersal: 'שופרסל', victory: 'ויקטורי', yesh_hesed: 'יש חסד' };
+const linkModal = document.getElementById('linkModal');
+const linkSearch = document.getElementById('linkSearch');
+const linkResults = document.getElementById('linkResults');
+const linkProductBtn = document.getElementById('linkProductBtn');
+const catalogNames = {};
+
+function familyStores() {
+  const ws = getWorkspaceById(getActiveWorkspace());
+  return (ws && ws.shop_stores) || [];
+}
+
+async function renderLinkButton() {
+  if (!familyStores().length) {
+    linkProductBtn.innerHTML = '<span>השוואת מחירים: בחרו עיר וסניפים בהגדרות</span>';
+    linkProductBtn.dataset.mode = 'settings';
+    return;
+  }
+  linkProductBtn.dataset.mode = 'link';
+  if (!editingBarcode) {
+    linkProductBtn.innerHTML = '<span>קישור למוצר בסופר להשוואת מחירים</span><b>‹</b>';
+    return;
+  }
+  let name = catalogNames[editingBarcode];
+  if (!name) {
+    const { data } = await supabaseClient.from('catalog').select('name, qty, unit').eq('code', editingBarcode).maybeSingle();
+    name = data ? data.name : editingBarcode;
+    catalogNames[editingBarcode] = name;
+  }
+  linkProductBtn.innerHTML = `<span><small>מקושר ל:</small> ${escapeHtml(name)}</span><b>‹</b>`;
+}
+
+linkProductBtn.addEventListener('click', () => {
+  if (linkProductBtn.dataset.mode === 'settings') { window.location.href = 'settings.html'; return; }
+  linkSearch.value = editProductName.value.trim();
+  document.getElementById('unlinkBtn').style.display = editingBarcode ? '' : 'none';
+  linkModal.classList.add('open');
+  searchCatalog();
+  setTimeout(() => linkSearch.focus(), 100);
+});
+document.getElementById('closeLinkModal').addEventListener('click', () => linkModal.classList.remove('open'));
+document.getElementById('unlinkBtn').addEventListener('click', () => {
+  editingBarcode = null;
+  renderLinkButton();
+  linkModal.classList.remove('open');
+});
+linkModal.addEventListener('click', (e) => { if (e.target === linkModal) linkModal.classList.remove('open'); });
+
+let linkSearchTimer = null;
+linkSearch.addEventListener('input', () => {
+  clearTimeout(linkSearchTimer);
+  linkSearchTimer = setTimeout(searchCatalog, 300);
+});
+
+async function searchCatalog() {
+  const q = linkSearch.value.trim();
+  if (q.length < 2) { linkResults.innerHTML = '<p class="edit-hint">הקלידו לפחות 2 אותיות</p>'; return; }
+  linkResults.innerHTML = '<div class="loading-spinner"></div>';
+  const { data, error } = await supabaseClient.rpc('search_catalog', { p_q: q });
+  if (q !== linkSearch.value.trim()) return; // הגיעה תשובה ישנה
+  if (error) { console.error(error); linkResults.innerHTML = '<p class="edit-hint">שגיאה בחיפוש</p>'; return; }
+  if (!data.length) { linkResults.innerHTML = '<p class="edit-hint">לא נמצא. נסו מילה אחרת או שם יצרן.</p>'; return; }
+  // מחירים בסניפים של המשפחה
+  const stores = new Set(familyStores());
+  const codes = data.map(r => r.code);
+  const { data: prices } = await supabaseClient.from('store_prices').select('chain, store_id, code, price').in('code', codes);
+  const best = {};
+  (prices || []).forEach(p => {
+    if (!stores.has(`${p.chain}:${p.store_id}`)) return;
+    const b = best[p.code] || (best[p.code] = { min: Infinity, chains: new Set() });
+    b.min = Math.min(b.min, Number(p.price));
+    b.chains.add(p.chain);
+  });
+  data.sort((a, b) => ((best[b.code]?.chains.size) || 0) - ((best[a.code]?.chains.size) || 0));
+  linkResults.innerHTML = data.map(r => {
+    const b = best[r.code];
+    const size = r.qty && r.unit && Number(r.qty) > 0 ? `${Number(r.qty)} ${r.unit}` : '';
+    const priceTxt = b ? `מ-₪${b.min.toFixed(2)} · ב-${b.chains.size} רשתות` : 'לא נמכר בסניפים שלכם';
+    return `<button type="button" class="link-result ${r.code === editingBarcode ? 'selected' : ''} ${b ? '' : 'unavailable'}" data-code="${escapeHtml(r.code)}" data-name="${escapeHtml(r.name)}" data-min="${b ? b.min : ''}">
+      <span class="link-result-name">${escapeHtml(r.name)}${size ? `<small>${escapeHtml(size)}</small>` : ''}</span>
+      <span class="link-result-price">${priceTxt}</span>
+    </button>`;
+  }).join('');
+}
+
+linkResults.addEventListener('click', (e) => {
+  const btn = e.target.closest('.link-result');
+  if (!btn) return;
+  editingBarcode = btn.dataset.code;
+  catalogNames[editingBarcode] = btn.dataset.name;
+  // אם עוד אין מחיר למוצר - ממלאים את המחיר הזול כנקודת התחלה
+  if (btn.dataset.min && !(parseFloat(editProductPrice.value) > 0)) {
+    editProductPrice.value = Number(btn.dataset.min).toFixed(2);
+  }
+  renderLinkButton();
+  linkModal.classList.remove('open');
 });
 
 // ============================================

@@ -1264,3 +1264,32 @@ body:has(.receipt-bar:not([style*="none"])) {
 .store-name { flex: 1; font-size: 15px; line-height: 1.35; }
 .store-name small { display: block; color: var(--ink-soft); font-size: 12px; }
 .store-list .welcome-btn { margin-top: 8px; }
+
+/* ===== קישור מוצר להשוואת מחירים ===== */
+.link-product-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: start; background: var(--green-soft); color: var(--green); border: 1px dashed var(--green); border-radius: var(--radius-md); padding: 12px 14px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; margin-bottom: 14px; }
+.link-product-btn small { display: block; font-weight: 500; opacity: .8; font-size: 12px; }
+.link-product-btn b { font-size: 20px; line-height: 1; }
+.link-sheet { max-height: 88vh; display: flex; flex-direction: column; }
+.link-results { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 120px; max-height: 52vh; margin-bottom: 12px; }
+.link-result { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 11px 14px; font: inherit; cursor: pointer; }
+.link-result.selected { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+.link-result.unavailable { opacity: .55; }
+.link-result-name { font-size: 15px; font-weight: 600; color: var(--ink); }
+.link-result-name small { font-weight: 400; color: var(--ink-soft); margin-inline-start: 6px; font-size: 12px; }
+.link-result-price { font-size: 13px; color: var(--green); font-weight: 600; }
+.link-result.unavailable .link-result-price { color: var(--ink-soft); font-weight: 400; }
+
+/* ===== כרטיס השוואת סל ===== */
+.compare-card { display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg, 16px); padding: 14px 16px; margin-bottom: 14px; text-decoration: none; color: inherit; cursor: pointer; box-shadow: var(--shadow-card, none); }
+.compare-card.compare-empty { border-style: dashed; border-color: var(--green); background: var(--green-soft); }
+.compare-title { font-size: 16px; font-weight: 700; color: var(--ink); }
+.compare-empty .compare-title { color: var(--green); }
+.compare-sub { font-size: 13px; color: var(--ink-soft); }
+.compare-list { display: none; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.compare-card.open .compare-list { display: block; }
+.compare-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 15px; }
+.compare-row.best .compare-chain, .compare-row.best .compare-total { color: var(--green); font-weight: 700; }
+.compare-chain { flex: 1; }
+.compare-missing { font-size: 12px; color: var(--ink-soft); }
+.compare-total { font-variant-numeric: tabular-nums; font-weight: 600; }
+.compare-note { font-size: 12px; color: var(--ink-soft); margin: 8px 0 0; line-height: 1.5; }
