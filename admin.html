@@ -157,7 +157,13 @@ function renderLogin(msg = '') {
       email: document.getElementById('email').value.trim(),
       password: document.getElementById('password').value,
     });
-    if (error) return renderLogin('מייל או סיסמה שגויים');
+    if (error) {
+      const m = (error.message || '').toLowerCase();
+      if (m.includes('invalid login')) return renderLogin('הסיסמה לא נכונה (בדוק ש-Chrome לא מילא סיסמה ישנה)');
+      if (m.includes('rate') || error.status === 429) return renderLogin('יותר מדי ניסיונות - נסה שוב בעוד כמה דקות');
+      if (m.includes('not confirmed')) return renderLogin('המייל לא אושר - סמן Auto Confirm ב-Supabase');
+      return renderLogin('שגיאת התחברות: ' + error.message);
+    }
     boot();
   });
 }
