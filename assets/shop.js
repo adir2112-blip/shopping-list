@@ -151,9 +151,9 @@ function compareCardHtml() {
   const linked = state.products.filter(p => p.barcode).length;
   const total = state.products.length;
   if (!linked) {
-    return `<a class="compare-card compare-empty" href="edit.html">
+    return `<div class="compare-card compare-empty" data-open-match>
       <span class="compare-title">השוואת מחירים בין הרשתות</span>
-      <span class="compare-sub">קשרו מוצרים בסופר במסך העריכה (לחיצה על מוצר) ‹</span></a>`;
+      <span class="compare-sub">לחצו כדי להתאים את המוצרים שלכם למוצרים בסופר ‹</span></div>`;
   }
   if (!compareData) return '<div class="compare-card"><span class="compare-sub">מחשבים מחירים...</span></div>';
   const rows = compareData.filter(r => r.total != null);
@@ -171,6 +171,7 @@ function compareCardHtml() {
       <span class="compare-title">הכי זול היום: ${escapeHtml(COMPARE_CHAIN_LABELS[best.chain] || best.chain)} ₪${formatPrice(Number(best.total))}</span>
       <span class="compare-sub">${save > 0.5 ? `חיסכון של ₪${formatPrice(save)} מול היקרה · ` : ''}לפי ${linked} מתוך ${total} מוצרים מקושרים ${compareOpen ? '▴' : '▾'}</span>
       <div class="compare-list">${list}
+        <button type="button" class="compare-more" data-open-match>התאמת עוד מוצרים (${total - linked} לא מותאמים)</button>
         <p class="compare-note">מחירי מדף מהסניפים שבחרתם, בלי מבצעים ומועדון. מוצר שחסר ברשת לא נספר בסכום שלה.</p>
       </div>
     </div>`;
@@ -188,10 +189,70 @@ async function loadCompare() {
 }
 
 document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-open-match]')) { e.stopPropagation(); openMatchModal(); return; }
   if (!e.target.closest('#compareToggle')) return;
   compareOpen = !compareOpen;
   const el = document.getElementById('compareCard');
   if (el) el.innerHTML = compareCardHtml();
+});
+
+// ===== אשף התאמה: לכל מוצר ברשימה מציעים פריטים מהקטלוג =====
+const matchModal = document.getElementById('matchModal');
+const matchList = document.getElementById('matchList');
+
+async function suggestFor(name) {
+  // מנקים סוגריים ומספרי מארז, ואז מקצרים מילה-מילה עד שיש תוצאות
+  const words = name.replace(/\(.*?\)/g, ' ').replace(/[*]/g, ' ').split(/\s+/).filter(w => w.length >= 2);
+  for (let n = Math.min(words.length, 4); n >= 1; n--) {
+    const { data } = await supabaseClient.rpc('search_catalog', { p_q: words.slice(0, n).join(' ') });
+    if (data && data.length) return data.slice(0, 4);
+  }
+  return [];
+}
+
+async function openMatchModal() {
+  const items = state.products.filter(p => !p.barcode);
+  matchModal.classList.add('open');
+  if (!items.length) { matchList.innerHTML = '<p class="edit-hint">כל המוצרים כבר מותאמים 👍</p>'; return; }
+  matchList.innerHTML = items.map(p => `
+    <div class="match-item" data-pid="${p.id}">
+      <div class="match-name">${escapeHtml(p.name)}</div>
+      <div class="match-options"><div class="loading-spinner" style="margin:6px auto;"></div></div>
+    </div>`).join('');
+  for (const p of items) {
+    if (!matchModal.classList.contains('open')) return;
+    const box = matchList.querySelector(`[data-pid="${p.id}"] .match-options`);
+    if (!box) continue;
+    const opts = await suggestFor(p.name);
+    box.innerHTML = opts.length
+      ? opts.map(o => `<button type="button" class="match-opt" data-code="${escapeHtml(o.code)}">${escapeHtml(o.name)}<small>${o.chains} רשתות</small></button>`).join('')
+        + '<button type="button" class="match-opt skip" data-skip>דלג</button>'
+      : '<span class="edit-hint">לא נמצא בסופר (ירקות ופירות עוד לא נתמכים)</span>';
+  }
+}
+
+matchList.addEventListener('click', async (e) => {
+  const opt = e.target.closest('.match-opt');
+  if (!opt) return;
+  const item = opt.closest('.match-item');
+  if (opt.dataset.skip !== undefined) { item.remove(); return; }
+  const product = state.products.find(p => p.id === item.dataset.pid);
+  if (!product) return;
+  try {
+    await DataLayer.updateProduct(product.id, { barcode: opt.dataset.code });
+    product.barcode = opt.dataset.code;
+    item.classList.add('done');
+    item.querySelector('.match-options').innerHTML = `<span class="match-ok">✓ ${escapeHtml(opt.childNodes[0].textContent)}</span>`;
+  } catch (err) { console.error(err); showToast('שגיאה בשמירה'); }
+});
+
+document.getElementById('closeMatchModal').addEventListener('click', () => {
+  matchModal.classList.remove('open');
+  lastCompareSig = null;
+  compareData = null;
+  const el = document.getElementById('compareCard');
+  if (el) el.innerHTML = compareCardHtml();
+  loadCompare();
 });
 
 function productRow(p) {
