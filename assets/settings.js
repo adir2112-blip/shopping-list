@@ -1,244 +1,159 @@
 // ============================================
-// הגדרות - גלוי רק למשפחת אדיר ויקירה
+// הגדרות - כל משפחה מנהלת את הרשימה שלה
 // ============================================
 
 const container = document.getElementById('settingsContainer');
-
-const addFamilyModal = document.getElementById('addFamilyModal');
-const newFamilyName = document.getElementById('newFamilyName');
-const newFamilyEmoji = document.getElementById('newFamilyEmoji');
-const newFamilyPin = document.getElementById('newFamilyPin');
-
-const resetPinModal = document.getElementById('resetPinModal');
-const resetPinTitle = document.getElementById('resetPinTitle');
-const resetPinValue = document.getElementById('resetPinValue');
-
-let activeResetWorkspaceId = null;
-let phonesState = {}; // { workspaceId: [phone1, phone2, ...] }
+const renameModal = document.getElementById('renameModal');
+const renameName = document.getElementById('renameName');
+const renameEmoji = document.getElementById('renameEmoji');
+const confirmModal = document.getElementById('confirmModal');
 
 function escapeHtml(str) {
   const div = document.createElement('div');
-  div.textContent = str;
+  div.textContent = str == null ? '' : String(str);
   return div.innerHTML;
 }
 
+function activeWs() {
+  return getWorkspaceById(getActiveWorkspace());
+}
+
+let pendingConfirm = null;
+function askConfirm(title, text, okLabel, action) {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmText').textContent = text;
+  document.getElementById('okConfirm').textContent = okLabel;
+  pendingConfirm = action;
+  confirmModal.classList.add('open');
+}
+document.getElementById('cancelConfirm').addEventListener('click', () => confirmModal.classList.remove('open'));
+document.getElementById('okConfirm').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    if (pendingConfirm) await pendingConfirm();
+  } finally {
+    btn.disabled = false;
+    confirmModal.classList.remove('open');
+  }
+});
+
 async function render() {
-  await loadWorkspaces();
-  phonesState = await DataLayer.getMissingItemsPhones();
+  const ws = activeWs();
+  let members = '';
+  try {
+    const n = await Families.memberCount(ws.id);
+    members = n === 1 ? 'רק אתם כרגע' : `${n} מכשירים מחוברים`;
+  } catch { members = ''; }
 
   container.innerHTML = `
     <div class="settings-section">
-      <div class="settings-section-title">משפחות</div>
+      <div class="settings-section-title">הרשימה המשפחתית</div>
       <div class="settings-card-list">
-        ${WORKSPACES.map(w => `
-          <div class="settings-family-row">
-            <span class="family-emoji-circle settings-family-emoji">${escapeHtml(w.emoji)}</span>
-            <span class="settings-family-name">${escapeHtml(w.name)}</span>
-            <button class="modal-btn secondary settings-reset-btn" data-reset-pin="${escapeHtml(w.id)}" data-name="${escapeHtml(w.name)}">איפוס קוד</button>
-          </div>
-        `).join('')}
+        <div class="settings-family-row">
+          <span class="family-emoji-circle settings-family-emoji">${escapeHtml(ws.emoji)}</span>
+          <span class="settings-family-name">${escapeHtml(ws.name)}<br><small class="edit-hint" style="margin:0;">${escapeHtml(members)}</small></span>
+          <button class="modal-btn secondary settings-reset-btn" id="renameBtn">עריכה</button>
+        </div>
       </div>
-      <button class="add-category-btn" id="addFamilyBtn">+ הוספת משפחה</button>
     </div>
 
     <div class="settings-section">
-      <div class="settings-section-title">התראת חוסרי מלאי בוואטסאפ</div>
-      <p class="edit-hint">לכל משפחה אפשר להגדיר מספר/י טלפון שיקבלו הודעה אוטומטית כשהמשפחה הזו מסיימת קניה עם מוצרים שחסרים במלאי.</p>
-      <div id="phonesByFamily"></div>
+      <div class="settings-section-title">הזמנת בני משפחה</div>
+      <p class="edit-hint">שלחו את הקישור לבן/בת הזוג. מי שמצטרף רואה ועורך את אותה רשימה בזמן אמת, מכל טלפון: אנדרואיד או אייפון.</p>
+      <div class="invite-code-box" dir="ltr">${escapeHtml(ws.join_code)}</div>
+      <button class="modal-btn primary welcome-btn" id="shareInviteBtn">שליחת הזמנה בוואטסאפ</button>
+      <button class="modal-btn secondary welcome-btn" id="regenCodeBtn">החלפת קוד (הקוד הישן יפסיק לעבוד)</button>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-title">רשימות נוספות</div>
+      <p class="edit-hint">אפשר לנהל כמה רשימות נפרדות (למשל: בית, הורים, עסק).</p>
+      <button class="add-category-btn" id="switchListBtn">מעבר / יצירה / הצטרפות לרשימה אחרת</button>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-title">פרטיות וחשבון</div>
+      <button class="modal-btn secondary welcome-btn" id="leaveBtn">יציאה מהרשימה הזו</button>
+      <button class="modal-btn danger welcome-btn" id="deleteAccountBtn">מחיקת החשבון וכל הנתונים שלי</button>
+      <p class="edit-hint"><a href="privacy.html">מדיניות פרטיות</a></p>
     </div>
   `;
-
-  renderPhonesByFamily();
   bindEvents();
 }
 
-function renderPhonesByFamily() {
-  const wrap = document.getElementById('phonesByFamily');
-  if (!wrap) return;
-
-  wrap.innerHTML = WORKSPACES.map(w => {
-    const phones = phonesState[w.id] || [];
-    return `
-      <div class="settings-family-phones-block">
-        <div class="settings-family-phones-title">
-          <span class="family-emoji-circle settings-family-emoji">${escapeHtml(w.emoji)}</span>
-          <span>${escapeHtml(w.name)}</span>
-        </div>
-        <div data-phones-list="${escapeHtml(w.id)}">
-          ${phones.length === 0
-            ? `<p class="edit-hint" style="margin-right:0;">לא הוגדרו מספרים עדיין.</p>`
-            : phones.map((phone, idx) => `
-                <div class="settings-phone-row">
-                  <span class="settings-phone-number">${escapeHtml(phone)}</span>
-                  <button class="delete-btn" data-delete-phone="${escapeHtml(w.id)}:${idx}">✕</button>
-                </div>
-              `).join('')
-          }
-        </div>
-        <div class="settings-add-phone-row">
-          <input class="modal-input" data-phone-input="${escapeHtml(w.id)}" placeholder="מספר טלפון, לדוגמה 0501234567" inputmode="tel">
-          <button class="modal-btn primary" data-add-phone="${escapeHtml(w.id)}">הוספה</button>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  wrap.querySelectorAll('[data-delete-phone]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const [wsId, idxStr] = btn.dataset.deletePhone.split(':');
-      const idx = Number(idxStr);
-      phonesState[wsId] = (phonesState[wsId] || []).filter((_, i) => i !== idx);
-      try {
-        await DataLayer.setMissingItemsPhones(phonesState);
-        renderPhonesByFamily();
-        showToast('המספר הוסר');
-      } catch (err) {
-        console.error(err);
-        showToast('שגיאה בהסרת המספר');
-      }
-    });
-  });
-
-  wrap.querySelectorAll('[data-add-phone]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const wsId = btn.dataset.addPhone;
-      const input = wrap.querySelector(`[data-phone-input="${wsId}"]`);
-      let raw = input.value.replace(/[^0-9]/g, '');
-
-      // נורמליזציה: מספר ישראלי מקומי שמתחיל ב-0 (כמו 0501234567) -> פורמט בינלאומי 972501234567
-      if (raw.startsWith('0') && raw.length === 10) {
-        raw = '972' + raw.slice(1);
-      }
-
-      if (!raw || raw.length < 11) {
-        showToast('יש להזין מספר טלפון תקין (לדוגמה 972501234567 או 0501234567)');
-        return;
-      }
-      const existing = phonesState[wsId] || [];
-      if (existing.includes(raw)) {
-        showToast('המספר הזה כבר קיים למשפחה הזו');
-        return;
-      }
-      phonesState[wsId] = [...existing, raw];
-      try {
-        await DataLayer.setMissingItemsPhones(phonesState);
-        renderPhonesByFamily();
-        showToast('המספר נוסף');
-      } catch (err) {
-        console.error(err);
-        showToast('שגיאה בהוספת המספר');
-      }
-    });
-  });
-}
-
 function bindEvents() {
-  document.getElementById('addFamilyBtn').addEventListener('click', () => {
-    newFamilyName.value = '';
-    newFamilyEmoji.value = '';
-    newFamilyPin.value = '';
-    addFamilyModal.classList.add('open');
-    setTimeout(() => newFamilyName.focus(), 100);
+  const ws = activeWs();
+
+  document.getElementById('renameBtn').addEventListener('click', () => {
+    renameName.value = ws.name;
+    renameEmoji.value = ws.emoji;
+    renameModal.classList.add('open');
+    setTimeout(() => renameName.focus(), 100);
   });
 
-  container.querySelectorAll('[data-reset-pin]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeResetWorkspaceId = btn.dataset.resetPin;
-      resetPinTitle.textContent = `איפוס קוד — ${btn.dataset.name}`;
-      resetPinValue.value = '';
-      resetPinModal.classList.add('open');
-      setTimeout(() => resetPinValue.focus(), 100);
+  document.getElementById('shareInviteBtn').addEventListener('click', () => shareInvite(activeWs()));
+
+  document.getElementById('regenCodeBtn').addEventListener('click', () => {
+    askConfirm('החלפת קוד הזמנה', 'מי שכבר מחובר נשאר מחובר. רק הקוד הישן יפסיק לעבוד להצטרפות חדשה.', 'החלפה', async () => {
+      try {
+        await Families.regenerateCode(ws.id);
+        showToast('נוצר קוד חדש');
+        render();
+      } catch (err) {
+        console.error(err);
+        showToast('שגיאה בהחלפת הקוד');
+      }
     });
   });
 
-  document.getElementById('addPhoneBtn').addEventListener('click', async () => {
-    const input = document.getElementById('newPhoneInput');
-    let raw = input.value.replace(/[^0-9]/g, '');
+  document.getElementById('switchListBtn').addEventListener('click', () => {
+    window.location.href = 'login.html?pick=1';
+  });
 
-    // נורמליזציה: מספר ישראלי מקומי שמתחיל ב-0 (כמו 0501234567) -> פורמט בינלאומי 972501234567
-    if (raw.startsWith('0') && raw.length === 10) {
-      raw = '972' + raw.slice(1);
-    }
+  document.getElementById('leaveBtn').addEventListener('click', () => {
+    askConfirm('יציאה מהרשימה', 'הטלפון הזה יפסיק לראות את הרשימה. אם אתם האחרונים ברשימה, כל המוצרים וההיסטוריה שלה יימחקו.', 'יציאה', async () => {
+      try {
+        await Families.leave(ws.id);
+        window.location.href = 'login.html';
+      } catch (err) {
+        console.error(err);
+        showToast('שגיאה ביציאה מהרשימה');
+      }
+    });
+  });
 
-    if (!raw || raw.length < 11) {
-      showToast('יש להזין מספר טלפון תקין (לדוגמה 972501234567 או 0501234567)');
-      return;
-    }
-    if (phonesState.includes(raw)) {
-      showToast('המספר הזה כבר קיים');
-      return;
-    }
-    phonesState = [...phonesState, raw];
-    try {
-      await DataLayer.setMissingItemsPhones(phonesState);
-      input.value = '';
-      renderPhonesList();
-      showToast('המספר נוסף');
-    } catch (err) {
-      console.error(err);
-      showToast('שגיאה בהוספת המספר');
-    }
+  document.getElementById('deleteAccountBtn').addEventListener('click', () => {
+    askConfirm('מחיקת החשבון', 'החשבון של הטלפון הזה יימחק. רשימות שאתם האחרונים בהן יימחקו לגמרי, כולל תמונות והיסטוריה. אי אפשר לבטל.', 'מחיקה לצמיתות', async () => {
+      try {
+        await Families.deleteAccount();
+        window.location.href = 'login.html';
+      } catch (err) {
+        console.error(err);
+        showToast('שגיאה במחיקת החשבון');
+      }
+    });
   });
 }
 
-document.getElementById('cancelAddFamily').addEventListener('click', () => {
-  addFamilyModal.classList.remove('open');
-});
-
-document.getElementById('confirmAddFamily').addEventListener('click', async () => {
-  const name = newFamilyName.value.trim();
-  const emoji = newFamilyEmoji.value.trim() || '🛒';
-  const pin = newFamilyPin.value.trim();
-
-  if (!name) {
-    showToast('יש להזין שם משפחה');
-    newFamilyName.focus();
-    return;
-  }
-  if (!/^\d{4}$/.test(pin)) {
-    showToast('הקוד חייב להיות בדיוק 4 ספרות');
-    newFamilyPin.focus();
-    return;
-  }
-
-  // יוצרים מזהה פשוט מהשם (אותיות לטיניות/מספרים בלבד), עם נפילה לחזרה ל-uuid קצר אם השם לא לטיני
-  let id = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  if (!id) id = 'family-' + Math.random().toString(36).slice(2, 8);
-
+document.getElementById('cancelRename').addEventListener('click', () => renameModal.classList.remove('open'));
+document.getElementById('confirmRename').addEventListener('click', async () => {
+  const name = renameName.value.trim();
+  if (!name) { showToast('יש להזין שם'); return; }
   try {
-    await DataLayer.createWorkspace(id, name, emoji, pin);
-    addFamilyModal.classList.remove('open');
-    showToast(`משפחת "${name}" נוצרה`);
-    workspacesLoadPromise = null; // מאלצים טעינה מחדש כדי שהמשפחה החדשה תופיע
+    await Families.update(getActiveWorkspace(), name, renameEmoji.value.trim());
+    renameModal.classList.remove('open');
+    showToast('נשמר');
     render();
   } catch (err) {
     console.error(err);
-    showToast('שגיאה ביצירת המשפחה - ודאו שלא קיימת משפחה בשם דומה');
+    showToast(familyErrorMessage(err, 'שגיאה בשמירה'));
   }
 });
 
-document.getElementById('cancelResetPin').addEventListener('click', () => {
-  resetPinModal.classList.remove('open');
-});
-
-document.getElementById('confirmResetPin').addEventListener('click', async () => {
-  const pin = resetPinValue.value.trim();
-  if (!/^\d{4}$/.test(pin)) {
-    showToast('הקוד חייב להיות בדיוק 4 ספרות');
-    resetPinValue.focus();
-    return;
-  }
-  try {
-    await DataLayer.updateWorkspacePin(activeResetWorkspaceId, pin);
-    resetPinModal.classList.remove('open');
-    showToast('הקוד עודכן בהצלחה');
-    workspacesLoadPromise = null;
-    render();
-  } catch (err) {
-    console.error(err);
-    showToast('שגיאה בעדכון הקוד');
-  }
-});
+[renameModal, confirmModal].forEach(m => m.addEventListener('click', (e) => {
+  if (e.target === m) m.classList.remove('open');
+}));
 
 // ===== Topbar scroll shadow =====
 window.addEventListener('scroll', () => {
@@ -247,11 +162,6 @@ window.addEventListener('scroll', () => {
 
 (async () => {
   if (!(await requireWorkspace())) return;
-  if (!isAdirWorkspace()) {
-    // הגנה כפולה: גם אם מישהו מנווט ישירות ל-URL בלי לראות את הלינק בתפריט
-    window.location.href = 'index.html';
-    return;
-  }
   renderWorkspaceBadge();
   renderSettingsNavLink();
   render();

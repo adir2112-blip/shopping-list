@@ -63,7 +63,8 @@ function render() {
       <div class="empty-state">
         <span class="emoji">🛒</span>
         <div class="title">אין רשימת קניות פעילה</div>
-        <div class="sub">לכו ל"עריכת רשימת קניות", סמנו מוצרים ולחצו "צור רשימת קניות".</div>
+        <div class="sub">בלשונית "עריכה" מסמנים מה צריך ולוחצים "צור רשימת קניות".</div>
+        <a href="edit.html" class="modal-btn primary" style="display:inline-flex; width:auto; margin-top:18px; padding:0 22px;">לעריכת הרשימה</a>
       </div>`;
     receiptBar.style.display = 'none';
     return;
@@ -114,7 +115,7 @@ function render() {
     html += `
       <div class="missing-block">
         <div class="missing-block-header">
-          <span class="missing-block-emoji">⚠️</span>
+          <span class="missing-block-emoji"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4.5M12 16h.01"/></svg></span>
           <span class="missing-block-title">חוסר במלאי</span>
           <span class="missing-block-count">${missingItems.length} מוצרים</span>
         </div>
@@ -141,7 +142,7 @@ function productRow(p) {
       ${thumb}
       <span class="product-name">${escapeHtml(p.name)}</span>
       ${qtyBadge}
-      <span class="product-price">₪${formatPrice(lineTotal(p))}</span>
+      <span class="product-price">${Number(p.price) > 0 ? '₪' + formatPrice(lineTotal(p)) : ''}</span>
     </div>`;
 }
 
@@ -282,7 +283,7 @@ document.getElementById('confirmFinish').addEventListener('click', async () => {
     await loadData();
 
     if (missing.length > 0) {
-      sendMissingItemsWhatsApp(missing); // לא חוסם - שולח ברקע, כשלון בשליחה לא משפיע על שמירת הקניה
+      openShareMissingModal(missing);
     }
   } catch (err) {
     console.error(err);
@@ -290,26 +291,31 @@ document.getElementById('confirmFinish').addEventListener('click', async () => {
   }
 });
 
-// ===== WhatsApp: שליחת חוסרי מלאי למספרים שהוגדרו למשפחה הפעילה בהגדרות =====
-async function sendMissingItemsWhatsApp(missingProducts) {
-  try {
-    const phones = await DataLayer.getMissingItemsPhonesForActiveWorkspace();
-    if (!phones || phones.length === 0) return;
+// ===== שיתוף חוסרי מלאי (וואטסאפ / כל אפליקציה) - בלי שרת, דרך תפריט השיתוף של הטלפון =====
+const shareMissingModal = document.getElementById('shareMissingModal');
+let missingToShare = [];
 
-    const lines = missingProducts.map(p => `• ${p.name}`).join('\n');
-    const message = `חוסרי מלאי מהסופר:\n\n${lines}`;
-
-    await Promise.all(phones.map(phone =>
-      fetch('https://whatsapp-bot-production-120a.up.railway.app/api/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, message }),
-      }).catch(err => console.error('שגיאה בשליחת הודעה ל-' + phone, err))
-    ));
-  } catch (err) {
-    console.error('שגיאה כללית בשליחת התראת חוסרי מלאי:', err);
-  }
+function openShareMissingModal(missingProducts) {
+  missingToShare = missingProducts;
+  document.getElementById('shareMissingText').textContent =
+    `${missingProducts.length} מוצרים היו חסרים במלאי ונשארו ברשימה. לשלוח את הרשימה בוואטסאפ?`;
+  shareMissingModal.classList.add('open');
 }
+
+document.getElementById('cancelShareMissing').addEventListener('click', () => {
+  shareMissingModal.classList.remove('open');
+});
+
+document.getElementById('confirmShareMissing').addEventListener('click', () => {
+  const lines = missingToShare.map(p => `• ${p.name}`).join('\n');
+  const text = `חוסרי מלאי מהסופר 🛒\n\n${lines}`;
+  shareMissingModal.classList.remove('open');
+  if (navigator.share) {
+    navigator.share({ text }).catch(() => {});
+  } else {
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+  }
+});
 
 // ===== Topbar scroll shadow =====
 window.addEventListener('scroll', () => {
@@ -380,6 +386,20 @@ document.getElementById('confirmAddProduct').addEventListener('click', async () 
   }
 });
 
+// ===== אחרי יצירת רשימה חדשה: הצעה להזמין את בן/בת הזוג =====
+function showWelcomeInvite() {
+  const ws = getWorkspaceById(getActiveWorkspace());
+  if (!ws || localStorage.getItem('justCreatedFamily') !== ws.id) return;
+  localStorage.removeItem('justCreatedFamily');
+  const modal = document.getElementById('welcomeInviteModal');
+  modal.classList.add('open');
+  document.getElementById('welcomeInviteLater').onclick = () => modal.classList.remove('open');
+  document.getElementById('welcomeInviteShare').onclick = () => {
+    modal.classList.remove('open');
+    shareInvite(ws);
+  };
+}
+
 (async () => {
   if (!(await requireWorkspace())) return; // requireWorkspace כבר מפנה ל-login.html אם צריך
   renderWorkspaceBadge();
@@ -393,4 +413,5 @@ document.getElementById('confirmAddProduct').addEventListener('click', async () 
   });
 
   loadData();
+  showWelcomeInvite();
 })();
