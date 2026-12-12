@@ -127,7 +127,8 @@ async function renderStores(city, selected) {
     const picked = [...box.querySelectorAll('input[type=checkbox]:checked')].map(i => i.value);
     if (!picked.length) { showToast('סמנו לפחות סניף אחד'); return; }
     if (picked.length > MAX_STORES) { showToast(`אפשר לבחור עד ${MAX_STORES} סניפים`); return; }
-    e.currentTarget.disabled = true;
+    const btn = e.currentTarget;
+    btn.disabled = true;
     try {
       await Families.setStores(getActiveWorkspace(), city, picked);
       showToast('נשמר. המחירים יתעדכנו בלילה הקרוב');
@@ -135,7 +136,7 @@ async function renderStores(city, selected) {
       console.error(err);
       showToast('שגיאה בשמירת הסניפים');
     } finally {
-      e.currentTarget.disabled = false;
+      btn.disabled = false;
     }
   });
 }
