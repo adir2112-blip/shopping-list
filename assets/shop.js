@@ -63,7 +63,8 @@ function render() {
       <div class="empty-state">
         <span class="emoji">🛒</span>
         <div class="title">אין רשימת קניות פעילה</div>
-        <div class="sub">לכו ל"עריכת רשימת קניות", סמנו מוצרים ולחצו "צור רשימת קניות".</div>
+        <div class="sub">בלשונית "עריכה" מסמנים מה צריך ולוחצים "צור רשימת קניות".</div>
+        <a href="edit.html" class="modal-btn primary" style="display:inline-flex; width:auto; margin-top:18px; padding:0 22px;">לעריכת הרשימה</a>
       </div>`;
     receiptBar.style.display = 'none';
     return;
@@ -114,7 +115,7 @@ function render() {
     html += `
       <div class="missing-block">
         <div class="missing-block-header">
-          <span class="missing-block-emoji">⚠️</span>
+          <span class="missing-block-emoji"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4.5M12 16h.01"/></svg></span>
           <span class="missing-block-title">חוסר במלאי</span>
           <span class="missing-block-count">${missingItems.length} מוצרים</span>
         </div>
@@ -141,7 +142,7 @@ function productRow(p) {
       ${thumb}
       <span class="product-name">${escapeHtml(p.name)}</span>
       ${qtyBadge}
-      <span class="product-price">₪${formatPrice(lineTotal(p))}</span>
+      <span class="product-price">${Number(p.price) > 0 ? '₪' + formatPrice(lineTotal(p)) : ''}</span>
     </div>`;
 }
 

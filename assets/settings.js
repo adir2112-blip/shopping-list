@@ -62,7 +62,7 @@ async function render() {
       <div class="settings-section-title">הזמנת בני משפחה</div>
       <p class="edit-hint">שלחו את הקישור לבן/בת הזוג. מי שמצטרף רואה ועורך את אותה רשימה בזמן אמת, מכל טלפון: אנדרואיד או אייפון.</p>
       <div class="invite-code-box" dir="ltr">${escapeHtml(ws.join_code)}</div>
-      <button class="modal-btn primary welcome-btn" id="shareInviteBtn">📤 שליחת הזמנה בוואטסאפ</button>
+      <button class="modal-btn primary welcome-btn" id="shareInviteBtn">שליחת הזמנה בוואטסאפ</button>
       <button class="modal-btn secondary welcome-btn" id="regenCodeBtn">החלפת קוד (הקוד הישן יפסיק לעבוד)</button>
     </div>
 

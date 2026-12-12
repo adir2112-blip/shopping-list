@@ -41,7 +41,7 @@ function enterWorkspace(id) {
 function renderFamilyList() {
   if (WORKSPACES.length === 0) {
     familyList.innerHTML = '';
-    loginSub.textContent = 'רשימה משפחתית משותפת, מסונכרנת בין כל הטלפונים. בואו נתחיל:';
+    loginSub.textContent = 'רשימה אחת לכל הבית, מסונכרנת בזמן אמת בין כל הטלפונים.';
   } else {
     loginSub.textContent = WORKSPACES.length > 1 ? 'בחרו רשימה' : 'הרשימה שלכם';
     familyList.innerHTML = WORKSPACES.map((w, idx) => {

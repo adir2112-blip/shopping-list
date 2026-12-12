@@ -110,7 +110,7 @@ function render() {
           <span class="category-emoji">${escapeHtml(cat.emoji || emojiForCategory(cat.name))}</span>
           <span class="category-name">${escapeHtml(cat.name)}</span>
           <span class="category-meta">₪${formatPrice(catTotal)}</span>
-          <span class="category-edit-btn" data-edit-cat="${cat.id}" title="עריכת מחלקה">✏️</span>
+          <span class="category-edit-btn" data-edit-cat="${cat.id}" title="עריכת מחלקה"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
         </div>
         <div class="category-body" data-droplist="${cat.id}">
           ${items.map(p => editProductRow(p)).join('')}
@@ -131,14 +131,14 @@ function render() {
 function editProductRow(p) {
   const thumb = p.image_url
     ? `<img src="${escapeHtml(p.image_url)}" class="product-thumb" data-image-btn="${p.id}" alt="">`
-    : `<span class="product-thumb-empty" data-image-btn="${p.id}">📷</span>`;
+    : `<span class="product-thumb-empty" data-image-btn="${p.id}"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7.5 6.5H4a1 1 0 0 0-1 1V19a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V7.5a1 1 0 0 0-1-1h-3.5Z"/><circle cx="12" cy="13" r="3.5"/></svg></span>`;
   return `
     <div class="product-row edit-row tap-row" data-id="${p.id}" data-sort="${p.sort_order}" data-active-tap="${p.id}">
       ${thumb}
       <span class="product-name-display">${escapeHtml(p.name)}</span>
       <span class="product-qty-display">${Number(p.quantity) !== 1 ? `× ${formatQuantity(p.quantity)}` : ''}</span>
-      <span class="product-price-display">₪${formatPrice(lineTotal(p))}</span>
-      <span class="product-edit-pencil" data-edit-product="${p.id}" title="עריכה">✏️</span>
+      <span class="product-price-display">${Number(p.price) > 0 ? '₪' + formatPrice(lineTotal(p)) : ''}</span>
+      <span class="product-edit-pencil" data-edit-product="${p.id}" title="עריכה"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
       <input type="checkbox" class="active-checkbox" data-active-toggle="${p.id}" ${p.in_active_list ? 'checked' : ''}>
       <button class="delete-btn" data-delete-product="${p.id}">✕</button>
     </div>`;
@@ -949,7 +949,7 @@ function renderProductThumb(productId, url) {
     const span = document.createElement('span');
     span.className = 'product-thumb-empty';
     span.dataset.imageBtn = productId;
-    span.textContent = '📷';
+    span.innerHTML = '<svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7.5 6.5H4a1 1 0 0 0-1 1V19a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V7.5a1 1 0 0 0-1-1h-3.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>';
     span.addEventListener('click', () => openImageModal(productId));
     oldEl.replaceWith(span);
   }
