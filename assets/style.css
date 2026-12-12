@@ -1421,3 +1421,15 @@ body:not(:has(.receipt-bar:not([style*="none"]))):not(:has(.summary-bar)) .fab {
   .hero-progress span, .product-row .status-icon, .modal-backdrop.open .modal-sheet { transition: none; animation: none; }
 }
 body:has(.modal-backdrop.open) .fab { opacity: 0; pointer-events: none; }
+
+/* פס תחתון: תמיד נכנס ברוחב המסך, גם בטלפונים צרים */
+.receipt-content { gap: 10px; }
+.receipt-cols { gap: 14px; min-width: 0; flex: 1 1 auto; }
+.receipt-col { min-width: 0; }
+.receipt-amount { font-size: clamp(18px, 5.6vw, 24px); }
+.receipt-amount.receipt-amount-secondary { font-size: clamp(14px, 4.2vw, 17px); font-weight: 600; color: var(--ink-2); }
+.finish-btn { flex: 0 0 auto; padding: 0 clamp(12px, 3.5vw, 22px); font-size: clamp(14px, 3.9vw, 15px); }
+@media (max-width: 380px) {
+  .fab span { display: none; }
+  .fab { width: 52px; padding: 0; justify-content: center; }
+}
