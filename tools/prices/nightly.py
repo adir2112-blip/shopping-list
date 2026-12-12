@@ -2,7 +2,8 @@
 הטוקן נקרא מ-%USERPROFILE%\\.ships-prices\\token (לא בריפו)."""
 import sys, os, json, time, urllib.request, urllib.error, datetime, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pricefiles import fetch_pricefull, parse_items
+from pricefiles import fetch_pricefull, fetch_promofull, parse_items, parse_promos
+from sources import unpack
 
 URL = 'https://byvirurdinudkelrktna.supabase.co/rest/v1/rpc/'
 ANON = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'supabase-client.js'), encoding='utf-8').read()
@@ -46,6 +47,17 @@ def main():
                 n += rpc('ingest_prices', {'p_token': TOKEN, 'p_chain': ch, 'p_store': st,
                                            'p_items': slim[i:i + 2000], 'p_reset': i == 0}) or 0
             log(f"{ch}:{st} {n} prices"); ok += 1
+            try:
+                praw = fetch_promofull(ch, st)
+                if praw:
+                    try: praw = unpack(praw)
+                    except Exception: pass
+                    promos = list(parse_promos(praw, {x['code']: x['price'] for x in items}).values())
+                    # קריאה אחת: הפונקציה מאפסת את המבצעים של הסניף לפני העדכון
+                    pn = rpc('ingest_promos', {'p_token': TOKEN, 'p_chain': ch, 'p_store': st, 'p_items': promos}) or 0
+                    log(f"{ch}:{st} {pn} promos")
+            except Exception as e:
+                log(f"{ch}:{st} promo ERR {e!r}")
         except Exception as e:
             log(f"{ch}:{st} ERR {e!r}")
         time.sleep(1)

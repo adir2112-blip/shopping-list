@@ -141,6 +141,15 @@ let priceMap = null;          // productId -> { chain: {price, item_name, how} }
 let compareOpen = false;
 let lastCompareSig = null;
 
+// מחיר בפועל: מבצע לכולם (לא מועדון) כשהכמות ברשימה מגיעה למינימום של המבצע
+function effPrice(r, qty) {
+  if (!r) return null;
+  const q = Number(qty) || 1;
+  if (r.promo_price != null && !r.promo_club && q >= (Number(r.promo_min) || 1)) return Number(r.promo_price);
+  return Number(r.price);
+}
+const promoOn = (r, qty) => r && r.promo_price != null && !r.promo_club && (Number(qty) || 1) >= (Number(r.promo_min) || 1);
+
 function familyChains() {
   const ws = getWorkspaceById(getActiveWorkspace());
   return [...new Set(((ws && ws.shop_stores) || []).map(s => s.split(':')[0]))];
@@ -159,7 +168,7 @@ function basketTotals() {
     if (found.length < chains.length) { partial++; continue; }
     common++;
     const q = Number(p.quantity) || 1;
-    chains.forEach(c => { totals[c] += Number(m[c].price) * q; });
+    chains.forEach(c => { totals[c] += effPrice(m[c], q) * q; });
   }
   const rows = chains.map(c => ({ chain: c, total: totals[c] })).sort((a, b) => a.total - b.total);
   return { rows, common, partial, none };
@@ -224,7 +233,7 @@ function compareCardHtml() {
       <span class="compare-title"><span class="chain-dot chain-${best.chain}"></span>הכי זול ב${escapeHtml(chainLabel(best.chain))} <b>₪${formatPrice(best.total)}</b></span>
       <span class="compare-sub">${save > 0.5 ? `חוסכים ₪${formatPrice(save)} מול ${escapeHtml(chainLabel(worst.chain))} · ` : ''}לפי ${common} מוצרים ${compareOpen ? '▴' : '▾'}</span>
       <div class="compare-list">${list}
-        <p class="compare-note">ההשוואה כוללת ${common} מוצרים שנמצאו בכל הרשתות${notIn ? `, ${notIn} מוצרים לא נכללו כי חסרים בחלק מהרשתות` : ''}. מחירי מדף בלי מבצעים ומועדון. מחיר של מוצר שהותאם לא נכון אפשר לתקן בלחיצה על "₪" לידו.</p>
+        <p class="compare-note">ההשוואה כוללת ${common} מוצרים שנמצאו בכל הרשתות${notIn ? `, ${notIn} מוצרים לא נכללו כי חסרים בחלק מהרשתות` : ''}. כולל מבצעים לכל הלקוחות, בלי קופונים ומועדונים. מחיר של מוצר שהותאם לא נכון אפשר לתקן בלחיצה על "₪" לידו.</p>
       </div>
     </div>`;
 }
@@ -236,8 +245,11 @@ function priceChipHtml(p) {
   if (!m) return '';
   const chains = familyChains().filter(c => m[c]);
   if (!chains.length) return '';
-  const best = chains.reduce((a, c) => Number(m[c].price) < Number(m[a].price) ? c : a, chains[0]);
-  return `<button type="button" class="pp-chip" data-pp="${p.id}">₪ הכי זול ב${escapeHtml(chainLabel(best))} ${formatPrice(Number(m[best].price))}${chains.length > 1 ? ` · ${chains.length} רשתות` : ''}</button>`;
+  const q = p.quantity;
+  const best = chains.reduce((a, c) => effPrice(m[c], q) < effPrice(m[a], q) ? c : a, chains[0]);
+  const on = promoOn(m[best], q);
+  const anyPromo = chains.some(c => m[c].promo_price != null);
+  return `<button type="button" class="pp-chip ${on ? 'is-promo' : ''}" data-pp="${p.id}">${on ? 'מבצע · ' : '₪ '}הכי זול ב${escapeHtml(chainLabel(best))} ${formatPrice(effPrice(m[best], q))}${chains.length > 1 ? ` · ${chains.length} רשתות` : ''}${anyPromo && !on ? ' · יש מבצעים' : ''}</button>`;
 }
 
 async function loadCompare() {
@@ -266,14 +278,16 @@ function openPriceModal(pid) {
   if (!p) return;
   const m = (priceMap && priceMap[pid]) || {};
   const chains = familyChains();
-  const found = chains.filter(c => m[c]).sort((a, b) => Number(m[a].price) - Number(m[b].price));
+  const q = p.quantity;
+  const found = chains.filter(c => m[c]).sort((a, b) => effPrice(m[a], q) - effPrice(m[b], q));
   const missing = chains.filter(c => !m[c]);
   document.getElementById('priceModalTitle').textContent = p.name;
   document.getElementById('priceModalList').innerHTML =
     found.map((c, i) => `
       <div class="price-row ${i === 0 ? 'best' : ''}">
-        <div><b>${escapeHtml(chainLabel(c))}</b><small>${escapeHtml(m[c].item_name)}${m[c].how === 'name' ? ' · לפי שם' : ''}</small></div>
-        <span class="price-val">₪${formatPrice(Number(m[c].price))}</span>
+        <div><b>${escapeHtml(chainLabel(c))}</b><small>${escapeHtml(m[c].item_name)}${m[c].how === 'name' ? ' · לפי שם' : ''}</small>
+          ${m[c].promo_price != null ? `<span class="promo-tag ${m[c].promo_club ? 'club' : ''}">${m[c].promo_club ? 'מועדון: ' : 'מבצע: '}${escapeHtml(m[c].promo_desc || '')}${!m[c].promo_club && !promoOn(m[c], q) ? ` · בקניית ${Number(m[c].promo_min)} יח׳: ₪${formatPrice(Number(m[c].promo_price))} ליח׳` : ''}</span>` : ''}</div>
+        <span class="price-val">${promoOn(m[c], q) ? `<s>₪${formatPrice(Number(m[c].price))}</s>` : ''}₪${formatPrice(effPrice(m[c], q))}</span>
       </div>`).join('')
     + missing.map(c => `<div class="price-row none"><div><b>${escapeHtml(chainLabel(c))}</b><small>לא נמצא בסניף</small></div><span class="price-val">-</span></div>`).join('');
   document.getElementById('priceModalFix').dataset.pid = pid;
