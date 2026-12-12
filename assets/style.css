@@ -1420,3 +1420,4 @@ body:not(:has(.receipt-bar:not([style*="none"]))):not(:has(.summary-bar)) .fab {
 @media (prefers-reduced-motion: reduce) {
   .hero-progress span, .product-row .status-icon, .modal-backdrop.open .modal-sheet { transition: none; animation: none; }
 }
+body:has(.modal-backdrop.open) .fab { opacity: 0; pointer-events: none; }

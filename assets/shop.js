@@ -166,7 +166,10 @@ function basketTotals() {
 }
 
 // ===== כותרת עליונה: ברכה + התקדמות הקניה =====
+const CAT_HUES = [['ירק', 125], ['פיר', 340], ['חלב', 205], ['לחם', 32], ['מאפ', 32], ['בשר', 4], ['עוף', 4], ['דג', 4], ['קפוא', 192], ['יבש', 45], ['חטיף', 275], ['שתי', 220], ['ניקיון', 170], ['נקיון', 170], ['טיפוח', 300], ['תינוק', 15], ['פארם', 300]];
 function catHue(name) {
+  const hit = CAT_HUES.find(([k]) => String(name).includes(k));
+  if (hit) return hit[1];
   let h = 0;
   for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) % 360;
   return h;
