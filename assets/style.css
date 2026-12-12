@@ -1505,3 +1505,49 @@ html.page-enter .wrap, html.page-enter .login-content { animation: page-in .32s 
 @media (prefers-reduced-motion: reduce) {
   .splash *, .login-logo, html.page-enter .wrap, html.page-enter .login-content { animation: none !important; }
 }
+
+/* ===== מישהו בסופר עכשיו ===== */
+.presence-pill {
+  position: fixed; z-index: 60; inset-inline: 0; margin: 0 auto; width: fit-content; max-width: calc(100% - 32px);
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  display: flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 99px;
+  background: var(--ink); color: #fff; font-size: 14px; box-shadow: 0 10px 24px -10px rgba(0,0,0,.5);
+  transform: translateY(-140%); opacity: 0; transition: transform .35s var(--ease-out), opacity .35s;
+  pointer-events: none;
+}
+.presence-pill.show { transform: none; opacity: 1; }
+.pp-dot { width: 9px; height: 9px; border-radius: 50%; background: #3DDC97; box-shadow: 0 0 0 0 rgba(61,220,151,.6); animation: pp-pulse 1.6s infinite; }
+@keyframes pp-pulse { 0% { box-shadow: 0 0 0 0 rgba(61,220,151,.6); } 100% { box-shadow: 0 0 0 10px rgba(61,220,151,0); } }
+
+/* ===== החלקה לסימון "חסר" ===== */
+.product-row.tap-target { position: relative; touch-action: pan-y; will-change: transform; }
+.product-row.tap-target:not(.swiping) { transition: transform .22s var(--ease-out), background .15s, opacity .25s; }
+.category-body { overflow: hidden; }
+.product-row.swiping { background: var(--ember-soft); }
+
+/* ===== היסטוריה: תובנות ===== */
+.hist-hero .hero-count { font-size: 38px; }
+.hist-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow-card); }
+.hist-card-title { font-size: 14px; font-weight: 700; color: var(--ink-2); margin-bottom: 12px; }
+.bars { display: flex; align-items: flex-end; gap: 8px; height: 150px; }
+.bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.bar { width: 100%; max-width: 38px; border-radius: 10px 10px 4px 4px; background: color-mix(in srgb, var(--green) 28%, #fff); transition: height .5s var(--ease-out); }
+.bar-col.cur .bar { background: var(--green); }
+.bar-val { font-size: 10.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar-col.cur .bar-val { color: var(--green); font-weight: 700; }
+.bar-lbl { font-size: 11.5px; color: var(--ink-soft); }
+.hist-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
+.hist-stats b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+.hist-stats span { font-size: 11.5px; color: var(--ink-soft); }
+.top-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.top-row:last-child { border-bottom: none; }
+.top-rank { width: 24px; height: 24px; border-radius: 8px; background: var(--green-soft); color: var(--green); font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.top-name { flex: 1; font-size: 15px; }
+.top-count { font-size: 12.5px; color: var(--ink-soft); }
+
+/* ===== מסך עריכה ===== */
+.product-name-display .edit-pp { display: block; font-size: 11.5px; font-weight: 600; color: var(--green); margin-top: 2px; }
+.product-row.edit-row:not(.is-active) .edit-pp { display: none; }
+.product-row.edit-row { min-height: 54px; }
+.search-box, .edit-search { border-radius: 16px; }
+.cat-sort-input { border-radius: 9px; }

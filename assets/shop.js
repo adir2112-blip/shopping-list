@@ -167,6 +167,10 @@ function basketTotals() {
 
 // ===== כותרת עליונה: ברכה + התקדמות הקניה =====
 const CAT_HUES = [['ירק', 125], ['פיר', 340], ['חלב', 205], ['לחם', 32], ['מאפ', 32], ['בשר', 4], ['עוף', 4], ['דג', 4], ['קפוא', 192], ['יבש', 45], ['חטיף', 275], ['שתי', 220], ['ניקיון', 170], ['נקיון', 170], ['טיפוח', 300], ['תינוק', 15], ['פארם', 300]];
+function haptic(pattern) {
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+}
+
 function catHue(name) {
   const hit = CAT_HUES.find(([k]) => String(name).includes(k));
   if (hit) return hit[1];
@@ -246,6 +250,13 @@ async function loadCompare() {
     const m = priceMap[r.product_id] || (priceMap[r.product_id] = {});
     if (!m[r.chain] || Number(r.price) < Number(m[r.chain].price)) m[r.chain] = r;
   });
+  // מוצר בלי מחיר מקבל אוטומטית את המחיר הזול מהסניפים שלכם, כדי שהצפי יהיה אמיתי
+  const fills = state.products.filter(p => !(Number(p.price) > 0) && priceMap[p.id]).map(p => {
+    const min = Math.min(...Object.values(priceMap[p.id]).map(r => Number(r.price)));
+    p.price = min;
+    return DataLayer.updateProduct(p.id, { price: min }).catch(console.error);
+  });
+  if (fills.length) Promise.all(fills);
   render();
 }
 
@@ -390,6 +401,7 @@ function bindEvents() {
     el.addEventListener('click', async (e) => {
       // אם לחצו על תמונת המוצר, פותחים lightbox ולא מסמנים סטטוס
       if (e.target.closest('[data-lightbox]')) return;
+      if (el.dataset.swiped === '1') { el.dataset.swiped = ''; return; }
 
       const id = el.dataset.id;
       const product = state.products.find(p => p.id === id);
@@ -401,6 +413,8 @@ function bindEvents() {
                   : 'pending';
 
       product.status = next; // optimistic update
+      haptic(next === 'bought' ? 12 : 8);
+      if (next !== 'pending' && window.Presence) Presence.markShopping();
       render();
 
       try {
@@ -410,6 +424,36 @@ function bindEvents() {
         showToast('שגיאה בשמירה, בדקו חיבור');
       }
     });
+  });
+
+  // החלקה הצידה על מוצר = "חסר במלאי" (או החזרה לממתין)
+  container.querySelectorAll('.product-row.tap-target').forEach(el => {
+    let x0 = 0, y0 = 0, dx = 0, active = false;
+    el.addEventListener('touchstart', (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; active = true; }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (!active) return;
+      const t = e.touches[0]; dx = t.clientX - x0;
+      if (Math.abs(t.clientY - y0) > 24 && Math.abs(dx) < 30) { active = false; el.style.transform = ''; return; }
+      if (Math.abs(dx) > 10) { el.classList.add('swiping'); el.style.transform = `translateX(${Math.max(-110, Math.min(110, dx))}px)`; }
+    }, { passive: true });
+    const end = async () => {
+      if (!active) return; active = false;
+      el.classList.remove('swiping'); el.style.transform = '';
+      if (Math.abs(dx) < 80) return;
+      el.dataset.swiped = '1';
+      setTimeout(() => { el.dataset.swiped = ''; }, 400);
+      const product = state.products.find(p => p.id === el.dataset.id);
+      if (!product) return;
+      const next = product.status === 'missing' ? 'pending' : 'missing';
+      product.status = next;
+      haptic([10, 40, 10]);
+      if (window.Presence) Presence.markShopping();
+      render();
+      try { await DataLayer.updateProduct(product.id, { status: next }); }
+      catch (err) { console.error(err); showToast('שגיאה בשמירה, בדקו חיבור'); }
+    };
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
   });
 
   container.querySelectorAll('[data-lightbox]').forEach(el => {
@@ -476,6 +520,7 @@ document.getElementById('cancelFinish').addEventListener('click', () => {
 });
 
 document.getElementById('confirmFinish').addEventListener('click', async () => {
+  if (window.Presence) Presence.stopShopping();
   const bought = state.products.filter(p => p.status === 'bought');
   const missing = state.products.filter(p => p.status === 'missing');
   const total = bought.reduce((s, p) => s + lineTotal(p), 0);
@@ -615,6 +660,7 @@ function showWelcomeInvite() {
   if (!(await requireWorkspace())) return; // requireWorkspace כבר מפנה ל-login.html אם צריך
   document.getElementById('fabAdd').addEventListener('click', () => QuickAdd.open());
   QuickAdd.consumeShared();
+  if (window.Presence) Presence.start();
   renderWorkspaceBadge();
   renderSettingsNavLink();
 

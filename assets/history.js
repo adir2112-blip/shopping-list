@@ -43,6 +43,66 @@ async function loadHistory() {
   }
 }
 
+// ===== תובנות: הוצאה לפי חודש + המוצרים הכי נקנים =====
+const HE_MONTHS = ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳'];
+function insightsHtml() {
+  const now = new Date();
+  const months = [];
+  for (let k = 5; k >= 0; k--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - k, 1);
+    months.push({ y: d.getFullYear(), m: d.getMonth(), total: 0, trips: 0 });
+  }
+  historyData.forEach(t => {
+    const d = new Date(t.finished_at);
+    const b = months.find(x => x.y === d.getFullYear() && x.m === d.getMonth());
+    if (b) { b.total += Number(t.total) || 0; b.trips++; }
+  });
+  const cur = months[5], prev = months[4];
+  const max = Math.max(...months.map(x => x.total), 1);
+  let delta = '';
+  if (prev.total > 0) {
+    const pct = Math.round(((cur.total - prev.total) / prev.total) * 100);
+    delta = pct === 0 ? 'כמו בחודש שעבר' : pct > 0 ? `${pct}% יותר מהחודש שעבר` : `${Math.abs(pct)}% פחות מהחודש שעבר`;
+  }
+  const totalSpent = historyData.reduce((s, t) => s + Number(t.total), 0);
+  const avgTrip = totalSpent / historyData.length;
+
+  // המוצרים שנקנים הכי הרבה
+  const counts = {};
+  historyData.forEach(t => (Array.isArray(t.items) ? t.items : []).forEach(it => {
+    const n = String(it.name || '').trim(); if (n) counts[n] = (counts[n] || 0) + 1;
+  }));
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+  return `
+    <section class="hero hist-hero">
+      <div class="hero-hello">ההוצאה החודש</div>
+      <div class="hero-main"><span class="hero-count">₪${formatPrice(cur.total)}</span></div>
+      <div class="hero-meta"><span>${cur.trips} קניות החודש${delta ? ' · ' + delta : ''}</span></div>
+    </section>
+    <div class="hist-card">
+      <div class="hist-card-title">6 חודשים אחרונים</div>
+      <div class="bars">
+        ${months.map((b, i) => `
+          <div class="bar-col ${i === 5 ? 'cur' : ''}">
+            <span class="bar-val">${b.total ? '₪' + Math.round(b.total) : ''}</span>
+            <span class="bar" style="height:${Math.max(3, Math.round((b.total / max) * 100))}%"></span>
+            <span class="bar-lbl">${HE_MONTHS[b.m]}</span>
+          </div>`).join('')}
+      </div>
+      <div class="hist-stats">
+        <div><b>₪${formatPrice(avgTrip)}</b><span>ממוצע לקניה</span></div>
+        <div><b>${historyData.length}</b><span>קניות בסך הכל</span></div>
+        <div><b>₪${formatPrice(totalSpent)}</b><span>סך הכל</span></div>
+      </div>
+    </div>
+    ${top.length ? `<div class="hist-card">
+      <div class="hist-card-title">מה אתם קונים הכי הרבה</div>
+      ${top.map(([n, c], i) => `<div class="top-row"><span class="top-rank">${i + 1}</span><span class="top-name">${escapeHtml(n)}</span><span class="top-count">${c} פעמים</span></div>`).join('')}
+    </div>` : ''}
+    <div class="section-title">קניות אחרונות</div>`;
+}
+
 function render() {
   if (historyData.length === 0) {
     historyContainer.innerHTML = `
@@ -54,20 +114,7 @@ function render() {
     return;
   }
 
-  // summary stats
-  const totalSpent = historyData.reduce((s, t) => s + Number(t.total), 0);
-  const avgTrip = totalSpent / historyData.length;
-
-  let html = `
-    <div class="history-card" style="background:var(--surface-sunken); box-shadow:none;">
-      <div class="history-card-top">
-        <div class="history-date">סיכום כללי</div>
-        <div class="history-total">₪${formatPrice(totalSpent)}</div>
-      </div>
-      <div class="history-meta">${historyData.length} קניות · ממוצע ₪${formatPrice(avgTrip)} לקניה</div>
-    </div>
-    <div class="section-title">קניות אחרונות</div>
-  `;
+  let html = insightsHtml();
 
   for (const trip of historyData) {
     const itemCount = Array.isArray(trip.items) ? trip.items.length : 0;

@@ -66,6 +66,14 @@ async function render() {
       <button class="modal-btn secondary welcome-btn" id="regenCodeBtn">החלפת קוד (הקוד הישן יפסיק לעבוד)</button>
     </div>
 
+    <div class="settings-section">
+      <div class="settings-section-title">השם שלי</div>
+      <p class="edit-hint">כשתסמנו מוצרים בסופר, שאר המשפחה תראה שאתם בסופר עכשיו, עם השם הזה, ותוכל לשלוח לכם תוספות.</p>
+      <div class="modal-row">
+        <input class="modal-input" id="myNameInput" placeholder="לדוגמה: אדיר" maxlength="20" value="${escapeHtml(localStorage.getItem('myName') || '')}">
+      </div>
+    </div>
+
     <div class="settings-section" id="shopSection">
       <div class="settings-section-title">איפה אנחנו קונים</div>
       <p class="edit-hint">בחרו עיר וסניפים, ונשווה בשבילכם כמה עולה הסל בכל רשת.</p>
@@ -175,6 +183,8 @@ function bindEvents() {
   });
 
   document.getElementById('shareInviteBtn').addEventListener('click', () => shareInvite(activeWs()));
+  const nameInput = document.getElementById('myNameInput');
+  if (nameInput) nameInput.addEventListener('input', () => localStorage.setItem('myName', nameInput.value.trim().slice(0, 20)));
 
   document.getElementById('regenCodeBtn').addEventListener('click', () => {
     askConfirm('החלפת קוד הזמנה', 'מי שכבר מחובר נשאר מחובר. רק הקוד הישן יפסיק לעבוד להצטרפות חדשה.', 'החלפה', async () => {

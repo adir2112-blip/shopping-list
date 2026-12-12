@@ -104,7 +104,7 @@ function render() {
     const catPosition = catIdx + 1; // מיקום נוכחי (1-based) לתצוגה בשדה
 
     html += `
-      <div class="category ${isCollapsed ? 'collapsed' : ''}" data-cat="${cat.id}" data-sort="${cat.sort_order}">
+      <div class="category ${isCollapsed ? 'collapsed' : ''}" data-cat="${cat.id}" data-sort="${cat.sort_order}" style="--hue:${catHue(cat.name)}">
         <div class="category-header" data-toggle="${cat.id}">
           <input type="number" min="1" max="${sortedCategories.length}" class="cat-sort-input" data-cat-sort="${cat.id}" value="${catPosition}" title="מיקום המחלקה (לשינוי סדר)">
           <span class="category-emoji">${escapeHtml(cat.emoji || emojiForCategory(cat.name))}</span>
@@ -128,6 +128,34 @@ function render() {
   applySearchFilter();
 }
 
+const CAT_HUES = [['ירק', 125], ['פיר', 340], ['חלב', 205], ['לחם', 32], ['מאפ', 32], ['בשר', 4], ['עוף', 4], ['דג', 4], ['קפוא', 192], ['יבש', 45], ['חטיף', 275], ['שתי', 220], ['ניקיון', 170], ['נקיון', 170], ['טיפוח', 300], ['תינוק', 15], ['פארם', 300]];
+function catHue(name) {
+  const hit = CAT_HUES.find(([k]) => String(name).includes(k));
+  if (hit) return hit[1];
+  let h = 0;
+  for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}
+
+// המחיר הזול בסניפים שלכם (רק למוצרים שברשימה הפעילה)
+const EDIT_CHAIN_LABELS = { rami_levy: 'רמי לוי', yohananof: 'יוחננוף', shufersal: 'שופרסל', victory: 'ויקטורי', yesh_hesed: 'יש חסד' };
+let editPrices = {};
+function editPriceChip(p) {
+  const m = editPrices[p.id];
+  if (!m) return '';
+  const best = Object.values(m).reduce((a, r) => (!a || Number(r.price) < Number(a.price)) ? r : a, null);
+  return best ? `<small class="edit-pp">הכי זול ב${EDIT_CHAIN_LABELS[best.chain] || best.chain} ₪${formatPrice(Number(best.price))}</small>` : '';
+}
+async function loadEditPrices() {
+  try {
+    const { data, error } = await supabaseClient.rpc('product_prices', { p_ws: getActiveWorkspace() });
+    if (error) return;
+    editPrices = {};
+    (data || []).forEach(r => { (editPrices[r.product_id] = editPrices[r.product_id] || {})[r.chain] = r; });
+    render();
+  } catch (e) { console.error(e); }
+}
+
 function editProductRow(p) {
   // שורה נקייה: סימון | תמונה (רק אם יש) | שם | מחיר | עיפרון. מחיקה ותמונה עברו לחלון העריכה
   const thumb = p.image_url
@@ -137,7 +165,7 @@ function editProductRow(p) {
     <div class="product-row edit-row tap-row ${p.in_active_list ? 'is-active' : ''}" data-id="${p.id}" data-sort="${p.sort_order}" data-active-tap="${p.id}">
       <input type="checkbox" class="active-checkbox" data-active-toggle="${p.id}" ${p.in_active_list ? 'checked' : ''} aria-label="להוסיף לרשימה">
       ${thumb}
-      <span class="product-name-display">${escapeHtml(p.name)}</span>
+      <span class="product-name-display">${escapeHtml(p.name)}${editPriceChip(p)}</span>
       <span class="product-qty-display">${Number(p.quantity) !== 1 ? `× ${formatQuantity(p.quantity)}` : ''}</span>
       <span class="product-price-display">${Number(p.price) > 0 ? '₪' + formatPrice(lineTotal(p)) : ''}</span>
       <span class="product-edit-pencil" data-edit-product="${p.id}" title="עריכה"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
@@ -1118,6 +1146,8 @@ let suppressRealtimeReload = false;
   renderSettingsNavLink();
   document.getElementById('fabAdd').addEventListener('click', () => QuickAdd.open());
   QuickAdd.consumeShared();
+  if (window.Presence) Presence.start();
+  setTimeout(loadEditPrices, 800);
 
   DataLayer.subscribeToChanges(() => {
     if (suppressRealtimeReload) return;
