@@ -76,7 +76,7 @@ function insightsHtml() {
 
   return `
     <section class="hero hist-hero">
-      <div class="hero-hello">ההוצאה החודש</div>
+      <div class="hero-hello">ההוצאה החודש, עד עכשיו</div>
       <div class="hero-main"><span class="hero-count">₪${formatPrice(cur.total)}</span></div>
       <div class="hero-meta"><span>${cur.trips} קניות החודש${delta ? ' · ' + delta : ''}</span></div>
     </section>
