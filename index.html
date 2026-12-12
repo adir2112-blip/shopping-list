@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="רשימת קניות">
 <title>רשימת קניות</title>
 <link rel="stylesheet" href="assets/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/vendor/supabase.js"></script>
 </head>
 <body>
 
@@ -81,6 +81,31 @@
     <div class="modal-actions">
       <button class="modal-btn secondary" id="cancelAddProduct">ביטול</button>
       <button class="modal-btn primary" id="confirmAddProduct">הוספה לרשימה</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="shareMissingModal">
+  <div class="modal-sheet">
+    <div class="modal-title">היו חוסרים במלאי</div>
+    <p style="color:var(--ink-soft); font-size:14px; line-height:1.6; margin:0 0 16px;" id="shareMissingText"></p>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" id="cancelShareMissing">לא צריך</button>
+      <button class="modal-btn primary" id="confirmShareMissing">שליחה 📤</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="welcomeInviteModal">
+  <div class="modal-sheet">
+    <div class="modal-title">הרשימה מוכנה 🎉</div>
+    <p style="color:var(--ink-soft); font-size:14px; line-height:1.6; margin:0 0 16px;">
+      רוצים שבן/בת הזוג יראו ויעדכנו את אותה רשימה מהטלפון שלהם? שלחו להם הזמנה.<br>
+      טיפ: בלשונית "עריכת רשימה" מסמנים מה צריך ולוחצים "צור רשימת קניות".
+    </p>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" id="welcomeInviteLater">אחר כך</button>
+      <button class="modal-btn primary" id="welcomeInviteShare">שליחת הזמנה 📤</button>
     </div>
   </div>
 </div>

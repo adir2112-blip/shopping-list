@@ -1,9 +1,10 @@
 {
-  "name": "רשימת קניות",
+  "id": "./login.html",
+  "name": "רשימת קניות משפחתית",
   "short_name": "רשימת קניות",
-  "description": "אפליקציית רשימת קניות משפחתית",
+  "description": "רשימת קניות משפחתית משותפת: מסונכרנת בזמן אמת בין כל הטלפונים בבית, עם מחירים, חוסרי מלאי והיסטוריה.",
   "start_url": "login.html",
-  "scope": ".",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FBF7F0",
@@ -29,5 +30,10 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "categories": [
+    "shopping",
+    "lifestyle",
+    "productivity"
   ]
 }

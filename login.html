@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="רשימת קניות">
 <title>רשימת קניות</title>
 <link rel="stylesheet" href="assets/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/vendor/supabase.js"></script>
 </head>
 <body>
 
@@ -23,33 +23,60 @@
     <div class="login-hero">
       <div class="login-hero-emoji">🛒</div>
       <h1 class="login-title">רשימת קניות</h1>
-      <p class="login-sub">בחרו את המשפחה שלכם כדי להמשיך</p>
+      <p class="login-sub" id="loginSub">רשימה משפחתית משותפת, מסונכרנת בין כל הטלפונים</p>
     </div>
 
-    <div class="family-grid" id="familyList"></div>
+    <div class="family-grid" id="familyList"><div class="loading-spinner"></div></div>
+
+    <div class="welcome-actions" id="welcomeActions" style="display:none;">
+      <button class="modal-btn primary welcome-btn" id="openCreate">➕ יצירת רשימה משפחתית חדשה</button>
+      <button class="modal-btn secondary welcome-btn" id="openJoin">🔑 הצטרפות עם קוד הזמנה</button>
+    </div>
+
+    <p class="welcome-legal">בשימוש באפליקציה אתם מסכימים ל<a href="privacy.html">מדיניות הפרטיות</a></p>
     <div class="app-footer">A.L ייעוץ תכנון והקמת מערכות</div>
   </div>
 </div>
 
-<div class="modal-backdrop pin-backdrop" id="pinModal">
-  <div class="modal-sheet pin-sheet">
-    <button class="pin-close" id="cancelPin" aria-label="סגירה">✕</button>
-    <div class="pin-emoji" id="pinModalEmoji"></div>
-    <div class="modal-title pin-title" id="pinModalTitle">קוד כניסה</div>
-    <p class="pin-instructions">הקלידו את הקוד בן 4 הספרות</p>
-    <div class="pin-input-row">
-      <input type="tel" inputmode="numeric" maxlength="1" class="pin-digit" data-pin-digit="0">
-      <input type="tel" inputmode="numeric" maxlength="1" class="pin-digit" data-pin-digit="1">
-      <input type="tel" inputmode="numeric" maxlength="1" class="pin-digit" data-pin-digit="2">
-      <input type="tel" inputmode="numeric" maxlength="1" class="pin-digit" data-pin-digit="3">
+<!-- יצירת משפחה -->
+<div class="modal-backdrop" id="createModal">
+  <div class="modal-sheet">
+    <div class="modal-title">רשימה משפחתית חדשה</div>
+    <div class="modal-row">
+      <input class="modal-input" id="createName" placeholder="שם, לדוגמה: משפחת כהן" maxlength="40">
     </div>
-    <p class="pin-error" id="pinError" style="display:none;">קוד שגוי, נסו שוב</p>
+    <div class="emoji-choices" id="createEmojiChoices"></div>
+    <label class="starter-toggle">
+      <input type="checkbox" id="createStarter" checked>
+      <span>להתחיל עם מחלקות ומוצרים בסיסיים (אפשר לערוך אחר כך)</span>
+    </label>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" id="cancelCreate">ביטול</button>
+      <button class="modal-btn primary" id="confirmCreate">יצירה</button>
+    </div>
+  </div>
+</div>
+
+<!-- הצטרפות עם קוד -->
+<div class="modal-backdrop" id="joinModal">
+  <div class="modal-sheet">
+    <div class="modal-title">הצטרפות לרשימה קיימת</div>
+    <p class="edit-hint" style="margin:0 0 12px;">בקשו מבן/בת המשפחה את קוד ההזמנה (בלשונית "הגדרות") והקלידו אותו כאן.</p>
+    <div class="modal-row">
+      <input class="modal-input join-code-input" id="joinCode" placeholder="קוד בן 8 תווים" maxlength="8" autocapitalize="characters" autocomplete="off" dir="ltr">
+    </div>
+    <p class="pin-error" id="joinError" style="display:none;"></p>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" id="cancelJoin">ביטול</button>
+      <button class="modal-btn primary" id="confirmJoin">הצטרפות</button>
+    </div>
   </div>
 </div>
 
 <script src="assets/supabase-client.js"></script>
 <script src="assets/workspaces.js"></script>
 <script src="assets/install-prompt.js"></script>
+<script src="assets/starter-data.js"></script>
 <script src="assets/login.js"></script>
 </body>
 </html>

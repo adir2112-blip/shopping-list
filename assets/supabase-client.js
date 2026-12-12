@@ -251,58 +251,25 @@ const DataLayer = {
     await this.updateProduct(productId, { image_url: null });
   },
 
-  // ===== ניהול משפחות (workspaces) - גלוי רק בלשונית הגדרות, למשפחת אדיר ויקירה =====
-
-  async createWorkspace(id, name, emoji, pin) {
-    const { data: existing } = await supabaseClient
-      .from('workspaces')
-      .select('sort_order')
-      .order('sort_order', { ascending: false })
-      .limit(1);
-    const nextSort = existing && existing.length > 0 ? existing[0].sort_order + 1 : 0;
-
-    const { data, error } = await supabaseClient
-      .from('workspaces')
-      .insert({ id, name, emoji, pin, sort_order: nextSort })
-      .select()
-      .single();
-    if (error) throw error;
-    return data;
-  },
-
-  async updateWorkspacePin(id, newPin) {
-    const { error } = await supabaseClient
-      .from('workspaces')
-      .update({ pin: newPin })
-      .eq('id', id);
-    if (error) throw error;
-  },
-
-  // ===== הגדרות גלובליות (מספרי טלפון לדיווח חוסרי מלאי, לפי משפחה) =====
-  // מבנה: { workspaceId: ["972501234567", ...], ... }
-
-  async getMissingItemsPhones() {
-    const { data, error } = await supabaseClient
-      .from('app_settings')
-      .select('value')
-      .eq('key', 'missing_items_phones')
-      .maybeSingle();
-    if (error) throw error;
-    return (data && data.value && typeof data.value === 'object' && !Array.isArray(data.value)) ? data.value : {};
-  },
-
-  async setMissingItemsPhones(phonesByWorkspace) {
-    const { error } = await supabaseClient
-      .from('app_settings')
-      .upsert({ key: 'missing_items_phones', value: phonesByWorkspace });
-    if (error) throw error;
-  },
-
-  // מחזיר רק את המספרים של המשפחה הפעילה הנוכחית - לשימוש בעת שליחת התראת חוסרי מלאי
-  async getMissingItemsPhonesForActiveWorkspace() {
-    const ws = getActiveWorkspace();
-    const all = await this.getMissingItemsPhones();
-    return all[ws] || [];
+  // ===== רשימת פתיחה למשפחה חדשה =====
+  async seedStarterList() {
+    if (typeof STARTER_DATA === 'undefined') return;
+    const ws = await requireWorkspace();
+    for (let i = 0; i < STARTER_DATA.length; i++) {
+      const cat = STARTER_DATA[i];
+      const { data: catRow, error } = await supabaseClient
+        .from('categories')
+        .insert({ name: cat.name, emoji: cat.emoji, sort_order: i, workspace_id: ws })
+        .select()
+        .single();
+      if (error) throw error;
+      const rows = cat.items.map((name, j) => ({
+        category_id: catRow.id, name, price: 0, sort_order: j, status: 'pending',
+        workspace_id: ws, quantity: 1, in_active_list: false,
+      }));
+      const { error: pErr } = await supabaseClient.from('products').insert(rows);
+      if (pErr) throw pErr;
+    }
   },
 };
 
