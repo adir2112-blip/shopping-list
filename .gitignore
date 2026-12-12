@@ -1,0 +1,4 @@
+tools/prices/*.json
+tools/prices/*.xml
+tools/prices/out.txt
+tools/prices/__pycache__/

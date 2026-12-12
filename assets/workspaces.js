@@ -144,6 +144,11 @@ const Families = {
     if (getActiveWorkspace() === wsId) clearActiveWorkspace();
     await loadWorkspaces(true);
   },
+  async setStores(wsId, city, stores) {
+    const { error } = await supabaseClient.rpc('set_family_stores', { p_ws: wsId, p_city: city, p_stores: stores });
+    if (error) throw error;
+    await loadWorkspaces(true);
+  },
   async deleteAccount() {
     const { error } = await supabaseClient.rpc('delete_my_account');
     if (error) throw error;

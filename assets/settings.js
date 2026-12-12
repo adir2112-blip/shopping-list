@@ -66,6 +66,16 @@ async function render() {
       <button class="modal-btn secondary welcome-btn" id="regenCodeBtn">החלפת קוד (הקוד הישן יפסיק לעבוד)</button>
     </div>
 
+    <div class="settings-section" id="shopSection">
+      <div class="settings-section-title">איפה אנחנו קונים</div>
+      <p class="edit-hint">בחרו עיר וסניפים, ונשווה בשבילכם כמה עולה הסל בכל רשת.</p>
+      <div class="modal-row">
+        <input class="modal-input" id="cityInput" list="cityList" placeholder="עיר, לדוגמה: שדרות" autocomplete="off" value="${escapeHtml(ws.shop_city || '')}">
+        <datalist id="cityList"></datalist>
+      </div>
+      <div id="storeList" class="store-list"></div>
+    </div>
+
     <div class="settings-section">
       <div class="settings-section-title">רשימות נוספות</div>
       <p class="edit-hint">אפשר לנהל כמה רשימות נפרדות (למשל: בית, הורים, עסק).</p>
@@ -82,8 +92,79 @@ async function render() {
   bindEvents();
 }
 
+// ===== עיר וסניפים להשוואת מחירים =====
+const CHAIN_LABELS = { rami_levy: 'רמי לוי', yohananof: 'יוחננוף', shufersal: 'שופרסל', victory: 'ויקטורי', yesh_hesed: 'יש חסד' };
+const CHAIN_ORDER = ['rami_levy', 'shufersal', 'yohananof', 'victory', 'yesh_hesed'];
+const MAX_STORES = 12;
+let citiesCache = null;
+
+async function loadCities() {
+  if (citiesCache) return citiesCache;
+  const { data, error } = await supabaseClient.from('store_cities').select('city, stores').order('city');
+  if (error) throw error;
+  citiesCache = data.map(r => r.city);
+  return citiesCache;
+}
+
+async function renderStores(city, selected) {
+  const box = document.getElementById('storeList');
+  if (!city) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="loading-spinner"></div>';
+  const { data, error } = await supabaseClient.from('stores').select('chain, store_id, name, address').eq('city', city);
+  if (error) { box.innerHTML = '<p class="edit-hint">שגיאה בטעינת הסניפים</p>'; return; }
+  if (!data.length) { box.innerHTML = '<p class="edit-hint">לא מצאנו סניפים בעיר הזו. נסו עיר קרובה.</p>'; return; }
+  data.sort((a, b) => CHAIN_ORDER.indexOf(a.chain) - CHAIN_ORDER.indexOf(b.chain) || a.name.localeCompare(b.name, 'he'));
+  const sel = new Set(selected);
+  box.innerHTML = data.map(s => {
+    const key = `${s.chain}:${s.store_id}`;
+    return `<label class="store-row">
+      <input type="checkbox" value="${escapeHtml(key)}" ${sel.has(key) ? 'checked' : ''}>
+      <span class="store-chain chain-${escapeHtml(s.chain)}">${escapeHtml(CHAIN_LABELS[s.chain] || s.chain)}</span>
+      <span class="store-name">${escapeHtml(s.name)}${s.address ? `<small>${escapeHtml(s.address)}</small>` : ''}</span>
+    </label>`;
+  }).join('') + '<button class="modal-btn primary welcome-btn" id="saveStoresBtn">שמירת הסניפים</button>';
+  document.getElementById('saveStoresBtn').addEventListener('click', async (e) => {
+    const picked = [...box.querySelectorAll('input[type=checkbox]:checked')].map(i => i.value);
+    if (!picked.length) { showToast('סמנו לפחות סניף אחד'); return; }
+    if (picked.length > MAX_STORES) { showToast(`אפשר לבחור עד ${MAX_STORES} סניפים`); return; }
+    e.currentTarget.disabled = true;
+    try {
+      await Families.setStores(getActiveWorkspace(), city, picked);
+      showToast('נשמר. המחירים יתעדכנו בלילה הקרוב');
+    } catch (err) {
+      console.error(err);
+      showToast('שגיאה בשמירת הסניפים');
+    } finally {
+      e.currentTarget.disabled = false;
+    }
+  });
+}
+
+async function bindShopSection(ws) {
+  const input = document.getElementById('cityInput');
+  try {
+    const cities = await loadCities();
+    document.getElementById('cityList').innerHTML = cities.map(c => `<option value="${escapeHtml(c)}">`).join('');
+    const pick = async () => {
+      const city = input.value.trim();
+      if (!cities.includes(city)) return;
+      // עיר חדשה: כל הסניפים מסומנים כברירת מחדל (עד המקסימום)
+      const selected = city === ws.shop_city ? (ws.shop_stores || []) : null;
+      if (selected) return renderStores(city, selected);
+      const { data } = await supabaseClient.from('stores').select('chain, store_id').eq('city', city);
+      renderStores(city, (data || []).slice(0, MAX_STORES).map(s => `${s.chain}:${s.store_id}`));
+    };
+    input.addEventListener('change', pick);
+    input.addEventListener('input', () => { if (cities.includes(input.value.trim())) pick(); });
+    if (ws.shop_city) renderStores(ws.shop_city, ws.shop_stores || []);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
 function bindEvents() {
   const ws = activeWs();
+  bindShopSection(ws);
 
   document.getElementById('renameBtn').addEventListener('click', () => {
     renameName.value = ws.name;
