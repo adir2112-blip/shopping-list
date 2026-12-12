@@ -1124,7 +1124,7 @@ body:has(.login-screen) { padding-bottom: 0; }
   align-items: stretch;
 }
 .login-hero { text-align: center; margin-bottom: 32px; }
-.login-hero-emoji {
+.login-hero-emoji, .unused-emoji {
   width: 84px;
   height: 84px;
   margin: 0 auto 20px;
@@ -1432,4 +1432,76 @@ body:has(.modal-backdrop.open) .fab { opacity: 0; pointer-events: none; }
 @media (max-width: 380px) {
   .fab span { display: none; }
   .fab { width: 52px; padding: 0; justify-content: center; }
+}
+
+/* ===== מסך פתיחה מונפש ===== */
+.splash {
+  position: fixed; inset: 0; z-index: 9999;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--hero-grad); color: #fff;
+  transition: opacity .42s ease, transform .42s var(--ease-out);
+}
+.splash.splash-out { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.splash-center { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.splash-icon {
+  width: 104px; height: 104px; border-radius: 30px; padding: 0; overflow: hidden;
+  box-shadow: 0 18px 40px -12px rgba(0,0,0,.45), 0 0 0 6px rgba(255,255,255,.12);
+  animation: splash-pop .7s var(--ease-out) both;
+}
+.splash-icon img { width: 100%; height: 100%; display: block; }
+.splash-title { margin-top: 22px; font-size: 30px; font-weight: 800; letter-spacing: -.5px; animation: splash-rise .6s .15s var(--ease-out) both; }
+.splash-sub { margin-top: 6px; font-size: 15px; opacity: .85; animation: splash-rise .6s .25s var(--ease-out) both; }
+.splash-bar { margin-top: 28px; width: 120px; height: 4px; border-radius: 99px; background: rgba(255,255,255,.22); overflow: hidden; animation: splash-rise .6s .35s var(--ease-out) both; }
+.splash-bar span { display: block; width: 40%; height: 100%; border-radius: inherit; background: #fff; animation: splash-load 1.1s ease-in-out infinite; }
+.splash-credit {
+  position: absolute; bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: 2px; opacity: .8;
+  animation: splash-rise .6s .45s var(--ease-out) both;
+}
+.splash-credit img { width: 20px; height: auto; }
+@keyframes splash-pop { from { transform: scale(.6) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes splash-rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes splash-load { 0% { transform: translateX(160%); } 100% { transform: translateX(-260%); } }
+
+/* מעבר רך בין מסכים */
+html.page-enter .wrap, html.page-enter .login-content { animation: page-in .32s var(--ease-out) both; }
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ===== קרדיט AL SYSTEMS ===== */
+.app-footer { opacity: 1; padding: 22px 16px 14px; }
+.al-credit {
+  display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+  color: var(--ink-soft); font-size: 11px; padding: 6px 12px; border-radius: 99px;
+  background: var(--surface); border: 1px solid var(--line); transition: border-color .2s;
+}
+.al-credit:active { border-color: #E0B878; }
+.al-credit img { width: 16px; height: auto; }
+.al-credit b { font-weight: 700; letter-spacing: 1.5px; color: var(--ink-2); }
+
+/* ===== מסך כניסה ===== */
+.login-screen { background: radial-gradient(120% 60% at 50% 0%, #D3EEE1 0%, #E9F5EF 38%, var(--bg) 70%); }
+.login-logo {
+  width: 96px; height: 96px; margin: 0 auto 18px; border-radius: 28px; overflow: hidden;
+  box-shadow: 0 16px 36px -14px rgba(8, 84, 59, .55), 0 0 0 6px #fff;
+  animation: splash-pop .6s var(--ease-out) both;
+}
+.login-logo img { width: 100%; height: 100%; display: block; }
+.login-title { font-size: 30px; font-weight: 800; }
+.login-sub { font-size: 16px; }
+.login-features { list-style: none; padding: 0; margin: 22px 0 0; display: flex; flex-direction: column; gap: 10px; text-align: start; }
+.login-features li {
+  display: flex; align-items: center; gap: 12px; font-size: 14.5px; font-weight: 500; color: var(--ink);
+  background: rgba(255,255,255,.75); border: 1px solid var(--line); border-radius: 14px; padding: 11px 14px;
+}
+.lf-ic { width: 34px; height: 34px; border-radius: 10px; background: var(--green-soft); color: var(--green); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.lf-ic svg { width: 18px; height: 18px; }
+.welcome-btn { height: 54px; font-size: 16px; border-radius: 16px; }
+.welcome-btn.primary { box-shadow: 0 10px 22px -10px rgba(14, 122, 85, .7); }
+
+/* ===== כותרת עליונה וסרגל ניווט ===== */
+.topbar-title { font-weight: 800; letter-spacing: -.3px; }
+.tabbar { backdrop-filter: saturate(1.4) blur(12px); background: color-mix(in srgb, var(--surface) 90%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .splash *, .login-logo, html.page-enter .wrap, html.page-enter .login-content { animation: none !important; }
 }
