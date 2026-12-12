@@ -1557,3 +1557,7 @@ html.page-enter .wrap, html.page-enter .login-content { animation: page-in .32s 
 .promo-tag { display: inline-block; margin-top: 5px; font-size: 11.5px; font-weight: 600; color: var(--ember); background: var(--ember-soft); border-radius: 7px; padding: 2px 7px; line-height: 1.5; }
 .promo-tag.club { color: #5B4BC4; background: #EEEBFB; }
 .price-val s { display: block; font-size: 12px; font-weight: 500; color: var(--ink-soft); text-align: end; }
+
+/* ===== מותג: קנינו+ ===== */
+.brand-plus { color: #F5B841; font-weight: 900; margin-inline-start: 1px; }
+.topbar-title .brand-plus, .login-title .brand-plus { color: var(--ember); }

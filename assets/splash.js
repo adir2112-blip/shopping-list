@@ -14,7 +14,7 @@
   el.innerHTML =
     '<div class="splash-center">' +
       '<div class="splash-icon"><img src="assets/icon-192.png" alt=""></div>' +
-      '<div class="splash-title">רשימת קניות</div>' +
+      '<div class="splash-title">קנינו<span class="brand-plus">+</span></div>' +
       '<div class="splash-sub">קונים חכם יותר, ביחד</div>' +
       '<div class="splash-bar"><span></span></div>' +
     '</div>' +
