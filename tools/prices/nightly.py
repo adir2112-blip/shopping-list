@@ -62,6 +62,10 @@ def main():
             log(f"{ch}:{st} ERR {e!r}")
         time.sleep(1)
     rpc('refresh_catalog_chains', {'p_token': TOKEN})
+    try:
+        log(f"price alerts: {rpc('run_price_alerts', {'p_token': TOKEN})}")
+    except Exception as e:
+        log(f'alerts ERR {e!r}')
     log(f"done {ok}/{len(targets)}")
 
 if __name__ == '__main__':

@@ -59,6 +59,7 @@ const autoCollapsed = new Set();
 const manuallyOpened = new Set();
 
 function render() {
+  if (window.Alerts) Alerts.nativeRefresh();
   const collapsed = getCollapsed();
 
   if (state.products.length === 0) {
@@ -273,6 +274,27 @@ async function loadCompare() {
 }
 
 // חלון מחירי מוצר בכל הרשתות
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-watch]');
+  if (!b || !window.Alerts) return;
+  const pid = document.getElementById('priceModalFix').dataset.pid;
+  const p = state.products.find(x => x.id === pid);
+  const row = priceMap && priceMap[pid] && priceMap[pid][b.dataset.watch];
+  if (!p || !row) return;
+  b.disabled = true;
+  const on = await Alerts.toggle(p, b.dataset.watch, row);
+  b.disabled = false;
+  b.classList.toggle('on', on);
+  if (typeof haptic === 'function') haptic();
+  showWatchHint(on ? `נעדכן כשהמחיר של ${p.name} יורד ב${chainLabel(b.dataset.watch)}` : 'ההתראה הוסרה');
+});
+function showWatchHint(t) {
+  let h = document.getElementById('watchHint');
+  if (!h) { h = document.createElement('div'); h.id = 'watchHint'; h.className = 'watch-hint'; document.getElementById('priceModal').querySelector('.modal-sheet').appendChild(h); }
+  h.textContent = t; h.classList.add('show');
+  clearTimeout(h._t); h._t = setTimeout(() => h.classList.remove('show'), 2600);
+}
+
 function openPriceModal(pid) {
   const p = state.products.find(x => x.id === pid);
   if (!p) return;
@@ -288,6 +310,7 @@ function openPriceModal(pid) {
         <div><b>${escapeHtml(chainLabel(c))}</b><small>${escapeHtml(m[c].item_name)}${m[c].how === 'name' ? ' · לפי שם' : ''}</small>
           ${m[c].promo_price != null ? `<span class="promo-tag ${m[c].promo_club ? 'club' : ''}">${m[c].promo_club ? 'מועדון: ' : 'מבצע: '}${escapeHtml(m[c].promo_desc || '')}${!m[c].promo_club && !promoOn(m[c], q) ? ` · בקניית ${Number(m[c].promo_min)} יח׳: ₪${formatPrice(Number(m[c].promo_price))} ליח׳` : ''}</span>` : ''}</div>
         <span class="price-val">${promoOn(m[c], q) ? `<s>₪${formatPrice(Number(m[c].price))}</s>` : ''}₪${formatPrice(effPrice(m[c], q))}</span>
+        ${window.Alerts ? `<button type="button" class="watch-btn ${Alerts.isWatched(pid, c) ? 'on' : ''}" data-watch="${c}" aria-label="התראה כשהמחיר יורד ב${escapeHtml(chainLabel(c))}">${Alerts.BELL}</button>` : ''}
       </div>`).join('')
     + missing.map(c => `<div class="price-row none"><div><b>${escapeHtml(chainLabel(c))}</b><small>לא נמצא בסניף</small></div><span class="price-val">-</span></div>`).join('');
   document.getElementById('priceModalFix').dataset.pid = pid;

@@ -1561,3 +1561,23 @@ html.page-enter .wrap, html.page-enter .login-content { animation: page-in .32s 
 /* ===== מותג: קנינו+ ===== */
 .brand-plus { color: #F5B841; font-weight: 900; margin-inline-start: 1px; }
 .topbar-title .brand-plus, .login-title .brand-plus { color: var(--ember); }
+
+/* ===== התראות מחיר ===== */
+.alerts-bell { position: relative; width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--line); background: var(--card, #fff); color: var(--ink); display: inline-grid; place-items: center; cursor: pointer; }
+.alerts-bell svg { width: 20px; height: 20px; }
+.alerts-bell i { position: absolute; top: -5px; inset-inline-start: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--ember); color: #fff; font-style: normal; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
+.watch-btn { flex: none; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink-soft); display: grid; place-items: center; cursor: pointer; transition: background .15s, color .15s; }
+.watch-btn svg { width: 19px; height: 19px; }
+.watch-btn.on { background: #FFF4DC; border-color: #F5B841; color: #B7791F; }
+.watch-btn.on svg { fill: currentColor; }
+.price-row .price-val { margin-inline-start: auto; }
+.watch-hint { position: sticky; bottom: 0; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--ink, #1d2b26); color: #fff; font-size: 13.5px; text-align: center; opacity: 0; transform: translateY(6px); transition: .2s; pointer-events: none; }
+.watch-hint.show { opacity: 1; transform: none; }
+.al-sec { font-size: 13px; font-weight: 800; color: var(--ink-soft); margin: 14px 2px 8px; }
+.al-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+.al-row b { display: block; font-size: 15px; }
+.al-row small { display: block; font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+.al-price { font-weight: 800; color: var(--green); white-space: nowrap; text-align: end; }
+.al-price s { display: block; font-size: 12px; font-weight: 500; color: var(--ink-soft); }
+.al-del { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 13px; color: var(--ink-soft); cursor: pointer; }
+.al-empty { font-size: 13.5px; color: var(--ink-soft); line-height: 1.6; margin: 4px 2px 10px; }

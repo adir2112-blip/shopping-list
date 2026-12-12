@@ -80,6 +80,7 @@ function escapeHtml(str) {
 }
 
 function render() {
+  if (window.Alerts) Alerts.nativeRefresh();
   const collapsed = getCollapsed();
 
   if (state.categories.length === 0) {
