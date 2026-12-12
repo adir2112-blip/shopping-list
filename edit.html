@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="רשימת קניות">
 <title>עריכת רשימת קניות</title>
-<link rel="stylesheet" href="assets/style.css?v=202612122159">
+<link rel="stylesheet" href="assets/style.css?v=202612122213">
 <script src="assets/vendor/supabase.js"></script>
 </head>
 <body>
@@ -106,6 +106,10 @@
       <input class="modal-input" id="editProductPrice" placeholder="מחיר ₪" inputmode="decimal" style="flex:1;">
     </div>
     <button type="button" class="link-product-btn" id="linkProductBtn"></button>
+    <div class="edit-extra-actions">
+      <button type="button" class="edit-extra-btn" id="editProductPhoto">📷 תמונה</button>
+      <button type="button" class="edit-extra-btn danger" id="editProductDelete">מחיקת מוצר</button>
+    </div>
     <div class="modal-actions">
       <button class="modal-btn secondary" id="cancelEditProduct">ביטול</button>
       <button class="modal-btn primary" id="confirmEditProduct">שמירה</button>
@@ -154,9 +158,9 @@
   <a href="settings.html" class="tab"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>הגדרות</span></a>
 </nav>
 
-<script src="assets/supabase-client.js?v=202612122159"></script>
-<script src="assets/workspaces.js?v=202612122159"></script>
-<script src="assets/install-prompt.js?v=202612122159"></script>
-<script src="assets/edit.js?v=202612122159"></script>
+<script src="assets/supabase-client.js?v=202612122213"></script>
+<script src="assets/workspaces.js?v=202612122213"></script>
+<script src="assets/install-prompt.js?v=202612122213"></script>
+<script src="assets/edit.js?v=202612122213"></script>
 </body>
 </html>

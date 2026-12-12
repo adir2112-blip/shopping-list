@@ -129,18 +129,18 @@ function render() {
 }
 
 function editProductRow(p) {
+  // שורה נקייה: סימון | תמונה (רק אם יש) | שם | מחיר | עיפרון. מחיקה ותמונה עברו לחלון העריכה
   const thumb = p.image_url
     ? `<img src="${escapeHtml(p.image_url)}" class="product-thumb" data-image-btn="${p.id}" alt="">`
-    : `<span class="product-thumb-empty" data-image-btn="${p.id}"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7.5 6.5H4a1 1 0 0 0-1 1V19a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V7.5a1 1 0 0 0-1-1h-3.5Z"/><circle cx="12" cy="13" r="3.5"/></svg></span>`;
+    : '';
   return `
-    <div class="product-row edit-row tap-row" data-id="${p.id}" data-sort="${p.sort_order}" data-active-tap="${p.id}">
+    <div class="product-row edit-row tap-row ${p.in_active_list ? 'is-active' : ''}" data-id="${p.id}" data-sort="${p.sort_order}" data-active-tap="${p.id}">
+      <input type="checkbox" class="active-checkbox" data-active-toggle="${p.id}" ${p.in_active_list ? 'checked' : ''} aria-label="להוסיף לרשימה">
       ${thumb}
       <span class="product-name-display">${escapeHtml(p.name)}</span>
       <span class="product-qty-display">${Number(p.quantity) !== 1 ? `× ${formatQuantity(p.quantity)}` : ''}</span>
       <span class="product-price-display">${Number(p.price) > 0 ? '₪' + formatPrice(lineTotal(p)) : ''}</span>
       <span class="product-edit-pencil" data-edit-product="${p.id}" title="עריכה"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
-      <input type="checkbox" class="active-checkbox" data-active-toggle="${p.id}" ${p.in_active_list ? 'checked' : ''}>
-      <button class="delete-btn" data-delete-product="${p.id}">✕</button>
     </div>`;
 }
 
@@ -218,6 +218,7 @@ function bindEvents() {
       const id = el.dataset.activeToggle;
       const product = state.products.find(p => p.id === id);
       if (product) product.in_active_list = el.checked;
+      el.closest('.product-row')?.classList.toggle('is-active', el.checked);
       pendingActiveToggles[id] = el.checked;
       updateCreateListButton();
     });
@@ -798,6 +799,28 @@ function openProductEditModal(productId) {
   editProductModal.classList.add('open');
   setTimeout(() => editProductName.focus(), 100);
 }
+
+document.getElementById('editProductPhoto').addEventListener('click', () => {
+  editProductModal.classList.remove('open');
+  openImageModal(editingProductId);
+});
+
+document.getElementById('editProductDelete').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  if (btn.dataset.armed !== '1') {
+    btn.dataset.armed = '1';
+    btn.textContent = 'ללחוץ שוב למחיקה';
+    setTimeout(() => { btn.dataset.armed = ''; btn.textContent = 'מחיקת מוצר'; }, 3000);
+    return;
+  }
+  const id = editingProductId;
+  editProductModal.classList.remove('open');
+  btn.dataset.armed = ''; btn.textContent = 'מחיקת מוצר';
+  state.products = state.products.filter(p => p.id !== id);
+  render();
+  try { await DataLayer.deleteProduct(id); showToast('המוצר נמחק'); }
+  catch (err) { console.error(err); showToast('שגיאה במחיקה'); loadData(); }
+});
 
 document.getElementById('cancelEditProduct').addEventListener('click', () => {
   editProductModal.classList.remove('open');
