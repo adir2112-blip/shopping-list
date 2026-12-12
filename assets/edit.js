@@ -1116,6 +1116,8 @@ let suppressRealtimeReload = false;
   if (!(await requireWorkspace())) return; // requireWorkspace כבר מפנה ל-login.html אם צריך
   renderWorkspaceBadge();
   renderSettingsNavLink();
+  document.getElementById('fabAdd').addEventListener('click', () => QuickAdd.open());
+  QuickAdd.consumeShared();
 
   DataLayer.subscribeToChanges(() => {
     if (suppressRealtimeReload) return;

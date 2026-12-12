@@ -35,5 +35,13 @@
     "shopping",
     "lifestyle",
     "productivity"
-  ]
+  ],
+  "share_target": {
+    "action": "index.html",
+    "method": "GET",
+    "params": {
+      "title": "share_title",
+      "text": "share_text"
+    }
+  }
 }

@@ -1323,3 +1323,100 @@ body:has(.receipt-bar:not([style*="none"])) {
 .edit-extra-actions { display: flex; gap: 8px; margin-bottom: 14px; }
 .edit-extra-btn { flex: 1; font: inherit; font-size: 14px; font-weight: 600; padding: 10px; border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
 .edit-extra-btn.danger { color: var(--red, #c0392b); border-color: color-mix(in srgb, var(--red, #c0392b) 35%, transparent); }
+
+/* =====================================================================
+   v3 — עיצוב מחודש: כותרת עם התקדמות, כרטיס חיסכון, צבע לכל מחלקה, כפתור הוספה
+   ===================================================================== */
+:root {
+  --green-700: #075A3E;
+  --hero-grad: linear-gradient(140deg, #0E7A55 0%, #0B6B4B 55%, #08543B 100%);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* כותרת עליונה */
+.hero {
+  position: relative; overflow: hidden;
+  background: var(--hero-grad); color: #fff;
+  border-radius: var(--radius-xl); padding: 18px 20px 16px; margin: 4px 0 12px;
+  box-shadow: 0 10px 28px -12px rgba(8, 84, 59, .55);
+}
+.hero::after { /* עיגולים דקורטיביים עדינים */
+  content: ''; position: absolute; inset-inline-start: -40px; top: -60px; width: 190px; height: 190px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.14), rgba(255,255,255,0) 70%); pointer-events: none;
+}
+.hero-hello { font-size: 14px; opacity: .85; font-weight: 500; }
+.hero-main { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 12px; }
+.hero-count { font-size: 44px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.hero-label { font-size: 16px; font-weight: 600; opacity: .95; }
+.hero-progress { height: 8px; border-radius: 99px; background: rgba(255,255,255,.22); overflow: hidden; }
+.hero-progress span { display: block; height: 100%; border-radius: inherit; background: #fff; transition: width .45s var(--ease-out); }
+.hero-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 9px; font-size: 13px; opacity: .9; font-variant-numeric: tabular-nums; }
+
+/* כרטיס השוואת סל */
+.compare-card { border-radius: var(--radius-lg); padding: 14px 16px; gap: 3px; border: 1px solid var(--line); box-shadow: var(--shadow-card); transition: box-shadow .2s; }
+.compare-card:active { box-shadow: var(--shadow-raised); }
+.compare-eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .3px; color: var(--ember); }
+.compare-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 16px; font-weight: 600; }
+.compare-title b { font-weight: 800; color: var(--green); font-size: 18px; font-variant-numeric: tabular-nums; }
+.compare-row { padding: 9px 0; border-bottom: 1px solid var(--line); }
+.compare-row:last-of-type { border-bottom: none; }
+.chain-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; display: inline-block; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--line); }
+.chain-rami_levy { background: #1A4A9C; }
+.chain-shufersal { background: #E2001A; }
+.chain-yohananof { background: #F39200; }
+.chain-victory { background: #6A2C91; }
+.chain-yesh_hesed { background: #00A651; }
+
+/* מחלקות: אייקון בצבע משלה */
+.category { border-radius: var(--radius-lg); }
+.category-emoji { background: hsl(var(--hue, 150) 70% 94%); box-shadow: inset 0 0 0 1px hsl(var(--hue, 150) 45% 86%); }
+.category-header { min-height: 58px; }
+.category-body { display: flex; flex-direction: column; }
+.category-body > .product-row.status-missing { order: 4; }
+.category-body > .product-row.status-bought { order: 5; }
+.category-body > .add-product-row { order: 9; min-height: 46px; font-size: 14px; }
+
+/* שורת מוצר במסך הקניה */
+.product-row.tap-target { min-height: 58px; transition: background .15s, opacity .25s; }
+.product-row.tap-target:active { background: var(--surface-sunken); }
+.product-row .status-icon { width: 26px; height: 26px; border-width: 2px; transition: background .2s var(--ease-out), border-color .2s, transform .2s var(--ease-out); }
+.product-row.status-bought .status-icon { transform: scale(1.05); }
+.product-row.status-bought .product-name { text-decoration: line-through; text-decoration-thickness: 1.5px; color: var(--ink-soft); }
+.product-row.status-bought { opacity: .72; }
+.product-row.status-bought .pp-chip { display: none; }
+
+/* פס תחתון קומפקטי */
+.receipt-bar { border-radius: 22px 22px 0 0; backdrop-filter: saturate(1.4) blur(10px); background: color-mix(in srgb, var(--surface) 92%, transparent); }
+.receipt-content { padding: 12px 16px 2px; }
+.receipt-amount { font-size: 24px; font-weight: 800; }
+.finish-btn { border-radius: 16px; height: 50px; box-shadow: 0 6px 16px -6px rgba(14, 122, 85, .6); }
+.finish-btn:disabled { box-shadow: none; }
+
+/* כפתור הוספה צף */
+.fab {
+  position: fixed; z-index: 45; inset-inline-start: 16px;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 112px);
+  display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 18px 0 16px;
+  border: none; border-radius: 26px; background: var(--ink); color: #fff;
+  font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+  box-shadow: 0 10px 24px -8px rgba(18, 32, 27, .55);
+  transition: transform .15s var(--ease-out), box-shadow .15s;
+}
+.fab svg { width: 22px; height: 22px; }
+.fab:active { transform: scale(.95); }
+body:not(:has(.receipt-bar:not([style*="none"]))):not(:has(.summary-bar)) .fab { bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 18px); }
+
+/* חלון הוספה מהירה */
+.qa-hint { font-size: 13.5px; color: var(--ink-soft); line-height: 1.55; margin: -4px 0 10px; }
+.qa-text { width: 100%; min-height: 120px; resize: vertical; font: inherit; font-size: 16px; line-height: 1.5; padding: 12px 14px; }
+.qa-preview { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; max-height: 120px; overflow-y: auto; }
+.qa-chip { background: var(--green-soft); color: var(--green-700); border-radius: 99px; padding: 5px 11px; font-size: 13.5px; font-weight: 600; }
+.qa-chip b { font-weight: 800; }
+
+/* כניסה עדינה של חלונות */
+.modal-backdrop.open .modal-sheet { animation: sheet-up .28s var(--ease-out); }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-progress span, .product-row .status-icon, .modal-backdrop.open .modal-sheet { transition: none; animation: none; }
+}

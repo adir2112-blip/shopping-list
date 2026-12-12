@@ -73,7 +73,7 @@ function render() {
     return;
   }
 
-  let html = '<div id="compareCard">' + compareCardHtml() + '</div>';
+  let html = heroHtml() + '<div id="compareCard">' + compareCardHtml() + '</div>';
   const sortedCategories = [...state.categories].sort((a, b) => a.sort_order - b.sort_order);
   for (const cat of sortedCategories) {
     const items = state.products.filter(p => p.category_id === cat.id);
@@ -95,7 +95,7 @@ function render() {
       .reduce((sum, p) => sum + lineTotal(p), 0);
 
     html += `
-      <div class="category ${isCollapsed ? 'collapsed' : ''} ${allDone ? 'all-done' : ''}" data-cat="${cat.id}">
+      <div class="category ${isCollapsed ? 'collapsed' : ''} ${allDone ? 'all-done' : ''}" data-cat="${cat.id}" style="--hue:${catHue(cat.name)}">
         <div class="category-header" data-toggle="${cat.id}">
           <span class="category-emoji">${escapeHtml(cat.emoji || emojiForCategory(cat.name))}</span>
           <span class="category-name">${escapeHtml(cat.name)}</span>
@@ -165,6 +165,34 @@ function basketTotals() {
   return { rows, common, partial, none };
 }
 
+// ===== כותרת עליונה: ברכה + התקדמות הקניה =====
+function catHue(name) {
+  let h = 0;
+  for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}
+
+function heroHtml() {
+  const total = state.products.length;
+  const bought = state.products.filter(p => p.status === 'bought').length;
+  const missing = state.products.filter(p => p.status === 'missing').length;
+  const left = total - bought - missing;
+  const pct = total ? Math.round(((bought + missing) / total) * 100) : 0;
+  const hr = new Date().getHours();
+  const hello = hr < 5 ? 'לילה טוב' : hr < 12 ? 'בוקר טוב' : hr < 17 ? 'צהריים טובים' : hr < 21 ? 'ערב טוב' : 'לילה טוב';
+  const ws = getWorkspaceById(getActiveWorkspace());
+  const listTotal = state.products.reduce((s, p) => s + lineTotal(p), 0);
+  return `<section class="hero">
+      <div class="hero-hello">${hello}${ws ? ', ' + escapeHtml(ws.name) : ''}</div>
+      <div class="hero-main">
+        <span class="hero-count">${left}</span>
+        <span class="hero-label">${left === 0 ? 'הכל בעגלה, אפשר לסיים' : left === 1 ? 'מוצר נשאר לקנות' : 'מוצרים נשארו לקנות'}</span>
+      </div>
+      <div class="hero-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+      <div class="hero-meta"><span>${bought} מתוך ${total} בעגלה${missing ? ` · ${missing} חסרים` : ''}</span><span>צפי ₪${formatPrice(listTotal)}</span></div>
+    </section>`;
+}
+
 function compareCardHtml() {
   if (!familyChains().length) {
     return `<a class="compare-card compare-empty" href="settings.html">
@@ -178,13 +206,15 @@ function compareCardHtml() {
   const save = worst.total - best.total;
   const list = rows.map((r, i) => `
       <div class="compare-row ${i === 0 ? 'best' : ''}">
+        <span class="chain-dot chain-${r.chain}"></span>
         <span class="compare-chain">${escapeHtml(chainLabel(r.chain))}</span>
         <span class="compare-missing">${i > 0 ? '+₪' + formatPrice(r.total - best.total) : 'הכי זול'}</span>
         <span class="compare-total">₪${formatPrice(r.total)}</span>
       </div>`).join('');
   const notIn = partial + none;
   return `<div class="compare-card ${compareOpen ? 'open' : ''}" id="compareToggle">
-      <span class="compare-title">הסל הכי זול: ${escapeHtml(chainLabel(best.chain))} ₪${formatPrice(best.total)}</span>
+      <span class="compare-eyebrow">השוואת סל · ${rows.length} רשתות</span>
+      <span class="compare-title"><span class="chain-dot chain-${best.chain}"></span>הכי זול ב${escapeHtml(chainLabel(best.chain))} <b>₪${formatPrice(best.total)}</b></span>
       <span class="compare-sub">${save > 0.5 ? `חוסכים ₪${formatPrice(save)} מול ${escapeHtml(chainLabel(worst.chain))} · ` : ''}לפי ${common} מוצרים ${compareOpen ? '▴' : '▾'}</span>
       <div class="compare-list">${list}
         <p class="compare-note">ההשוואה כוללת ${common} מוצרים שנמצאו בכל הרשתות${notIn ? `, ${notIn} מוצרים לא נכללו כי חסרים בחלק מהרשתות` : ''}. מחירי מדף בלי מבצעים ומועדון. מחיר של מוצר שהותאם לא נכון אפשר לתקן בלחיצה על "₪" לידו.</p>
@@ -580,6 +610,8 @@ function showWelcomeInvite() {
 
 (async () => {
   if (!(await requireWorkspace())) return; // requireWorkspace כבר מפנה ל-login.html אם צריך
+  document.getElementById('fabAdd').addEventListener('click', () => QuickAdd.open());
+  QuickAdd.consumeShared();
   renderWorkspaceBadge();
   renderSettingsNavLink();
 
