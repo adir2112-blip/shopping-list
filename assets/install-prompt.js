@@ -76,7 +76,7 @@ function buildInstallBanner() {
 }
 
 function initInstallPrompt() {
-  if (isStandalone()) return; // כבר מותקן ורץ כ-standalone - לא צריך באנר
+  if (isStandalone() || window.Capacitor) return; // כבר מותקן (או רץ בתוך האפליקציה) - לא צריך באנר
 
   if (isIOS()) {
     // ב-iOS מנקים ערך ישן של "הבנתי" שנשמר בעבר בטעות (כי עכשיו רק standalone עוצר את הבאנר)
@@ -99,7 +99,7 @@ function initInstallPrompt() {
 initInstallPrompt();
 
 // ===== Service worker (עבודה בלי רשת + נדרש להתקנה כאפליקציה) =====
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !window.Capacitor) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch((err) => console.warn('SW registration failed', err));
   });

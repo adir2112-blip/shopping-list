@@ -153,9 +153,10 @@ const Families = {
 };
 
 // קישור הזמנה שפותח את האפליקציה עם הקוד מוכן
+// כתובת ציבורית קבועה - כך הקישור עובד גם כשנשלח מתוך האפליקציה המותקנת
+const PUBLIC_APP_URL = 'https://adir2112-blip.github.io/shopping-list/';
 function inviteLink(code) {
-  const base = window.location.href.replace(/[^/]*([?#].*)?$/, '');
-  return `${base}login.html?join=${encodeURIComponent(code)}`;
+  return `${PUBLIC_APP_URL}login.html?join=${encodeURIComponent(code)}`;
 }
 
 function shareInvite(ws) {
