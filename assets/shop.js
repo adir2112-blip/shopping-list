@@ -39,7 +39,7 @@ async function loadData() {
     setSyncStatus('synced');
     render();
     // השוואת הסל מתעדכנת רק כשהמוצרים המקושרים או הכמויות השתנו
-    const sig = products.filter(p => p.barcode).map(p => p.barcode + 'x' + p.quantity).sort().join(',');
+    const sig = products.map(p => p.id + p.name + (p.barcode || '')).sort().join(',');
     if (sig !== lastCompareSig) { lastCompareSig = sig; loadCompare(); }
   } catch (err) {
     console.error(err);
@@ -137,63 +137,119 @@ function render() {
 // השוואת סל בין רשתות (לפי הסניפים שנבחרו בהגדרות)
 // ============================================
 const COMPARE_CHAIN_LABELS = { rami_levy: 'רמי לוי', yohananof: 'יוחננוף', shufersal: 'שופרסל', victory: 'ויקטורי', yesh_hesed: 'יש חסד' };
-let compareData = null;       // null = עוד לא נטען
+let priceMap = null;          // productId -> { chain: {price, item_name, how} } ; null = עוד לא נטען
 let compareOpen = false;
 let lastCompareSig = null;
 
-function compareCardHtml() {
+function familyChains() {
   const ws = getWorkspaceById(getActiveWorkspace());
-  if (!ws || !(ws.shop_stores || []).length) {
+  return [...new Set(((ws && ws.shop_stores) || []).map(s => s.split(':')[0]))];
+}
+const chainLabel = c => COMPARE_CHAIN_LABELS[c] || c;
+
+// חישוב סל: רק מוצרים שנמצאו בכל הרשתות נכנסים להשוואה (כדי שתהיה הוגנת)
+function basketTotals() {
+  const chains = familyChains();
+  const totals = Object.fromEntries(chains.map(c => [c, 0]));
+  let common = 0, partial = 0, none = 0;
+  for (const p of state.products) {
+    const m = priceMap[p.id];
+    const found = m ? chains.filter(c => m[c]) : [];
+    if (!found.length) { none++; continue; }
+    if (found.length < chains.length) { partial++; continue; }
+    common++;
+    const q = Number(p.quantity) || 1;
+    chains.forEach(c => { totals[c] += Number(m[c].price) * q; });
+  }
+  const rows = chains.map(c => ({ chain: c, total: totals[c] })).sort((a, b) => a.total - b.total);
+  return { rows, common, partial, none };
+}
+
+function compareCardHtml() {
+  if (!familyChains().length) {
     return `<a class="compare-card compare-empty" href="settings.html">
       <span class="compare-title">כמה הסל הזה עולה בכל רשת?</span>
       <span class="compare-sub">בחרו עיר וסניפים בהגדרות ‹</span></a>`;
   }
-  const linked = state.products.filter(p => p.barcode).length;
-  const total = state.products.length;
-  if (!linked) {
-    return `<div class="compare-card compare-empty" data-open-match>
-      <span class="compare-title">השוואת מחירים בין הרשתות</span>
-      <span class="compare-sub">לחצו כדי להתאים את המוצרים שלכם למוצרים בסופר ‹</span></div>`;
-  }
-  if (!compareData) return '<div class="compare-card"><span class="compare-sub">מחשבים מחירים...</span></div>';
-  const rows = compareData.filter(r => r.total != null);
-  if (!rows.length) return '<div class="compare-card"><span class="compare-sub">אין עדיין מחירים לסניפים שלכם. הם יתעדכנו הלילה.</span></div>';
-  const best = rows[0];
-  const worst = rows[rows.length - 1];
-  const save = Number(worst.total) - Number(best.total);
+  if (!priceMap) return '<div class="compare-card"><span class="compare-sub">משווים מחירים בין הרשתות...</span></div>';
+  const { rows, common, partial, none } = basketTotals();
+  if (!common) return `<div class="compare-card"><span class="compare-title">השוואת סל</span><span class="compare-sub">לא מצאנו מוצרים מהרשימה בכל הרשתות. לחצו על "₪" ליד מוצר כדי לראות את המחירים שלו.</span></div>`;
+  const best = rows[0], worst = rows[rows.length - 1];
+  const save = worst.total - best.total;
   const list = rows.map((r, i) => `
       <div class="compare-row ${i === 0 ? 'best' : ''}">
-        <span class="compare-chain">${escapeHtml(COMPARE_CHAIN_LABELS[r.chain] || r.chain)}</span>
-        <span class="compare-missing">${r.items_missing ? `חסרים ${r.items_missing}` : ''}</span>
-        <span class="compare-total">₪${formatPrice(Number(r.total))}</span>
+        <span class="compare-chain">${escapeHtml(chainLabel(r.chain))}</span>
+        <span class="compare-missing">${i > 0 ? '+₪' + formatPrice(r.total - best.total) : 'הכי זול'}</span>
+        <span class="compare-total">₪${formatPrice(r.total)}</span>
       </div>`).join('');
+  const notIn = partial + none;
   return `<div class="compare-card ${compareOpen ? 'open' : ''}" id="compareToggle">
-      <span class="compare-title">הכי זול היום: ${escapeHtml(COMPARE_CHAIN_LABELS[best.chain] || best.chain)} ₪${formatPrice(Number(best.total))}</span>
-      <span class="compare-sub">${save > 0.5 ? `חיסכון של ₪${formatPrice(save)} מול היקרה · ` : ''}לפי ${linked} מתוך ${total} מוצרים מקושרים ${compareOpen ? '▴' : '▾'}</span>
+      <span class="compare-title">הסל הכי זול: ${escapeHtml(chainLabel(best.chain))} ₪${formatPrice(best.total)}</span>
+      <span class="compare-sub">${save > 0.5 ? `חוסכים ₪${formatPrice(save)} מול ${escapeHtml(chainLabel(worst.chain))} · ` : ''}לפי ${common} מוצרים ${compareOpen ? '▴' : '▾'}</span>
       <div class="compare-list">${list}
-        <button type="button" class="compare-more" data-open-match>התאמת עוד מוצרים (${total - linked} לא מותאמים)</button>
-        <p class="compare-note">מחירי מדף מהסניפים שבחרתם, בלי מבצעים ומועדון. מוצר שחסר ברשת לא נספר בסכום שלה.</p>
+        <p class="compare-note">ההשוואה כוללת ${common} מוצרים שנמצאו בכל הרשתות${notIn ? `, ${notIn} מוצרים לא נכללו כי חסרים בחלק מהרשתות` : ''}. מחירי מדף בלי מבצעים ומועדון. מחיר של מוצר שהותאם לא נכון אפשר לתקן בלחיצה על "₪" לידו.</p>
       </div>
     </div>`;
 }
 
+// שורת "הכי זול" מתחת לשם המוצר
+function priceChipHtml(p) {
+  if (!priceMap) return '';
+  const m = priceMap[p.id];
+  if (!m) return '';
+  const chains = familyChains().filter(c => m[c]);
+  if (!chains.length) return '';
+  const best = chains.reduce((a, c) => Number(m[c].price) < Number(m[a].price) ? c : a, chains[0]);
+  return `<button type="button" class="pp-chip" data-pp="${p.id}">₪ הכי זול ב${escapeHtml(chainLabel(best))} ${formatPrice(Number(m[best].price))}${chains.length > 1 ? ` · ${chains.length} רשתות` : ''}</button>`;
+}
+
 async function loadCompare() {
   const ws = getActiveWorkspace();
-  const w = getWorkspaceById(ws);
-  if (!w || !(w.shop_stores || []).length || !state.products.some(p => p.barcode)) return;
-  const { data, error } = await supabaseClient.rpc('basket_compare', { p_ws: ws });
+  if (!familyChains().length || !state.products.length) return;
+  const { data, error } = await supabaseClient.rpc('product_prices', { p_ws: ws });
   if (error) { console.error(error); return; }
-  compareData = data || [];
-  const el = document.getElementById('compareCard');
-  if (el) el.innerHTML = compareCardHtml();
+  priceMap = {};
+  (data || []).forEach(r => {
+    const m = priceMap[r.product_id] || (priceMap[r.product_id] = {});
+    if (!m[r.chain] || Number(r.price) < Number(m[r.chain].price)) m[r.chain] = r;
+  });
+  render();
+}
+
+// חלון מחירי מוצר בכל הרשתות
+function openPriceModal(pid) {
+  const p = state.products.find(x => x.id === pid);
+  if (!p) return;
+  const m = (priceMap && priceMap[pid]) || {};
+  const chains = familyChains();
+  const found = chains.filter(c => m[c]).sort((a, b) => Number(m[a].price) - Number(m[b].price));
+  const missing = chains.filter(c => !m[c]);
+  document.getElementById('priceModalTitle').textContent = p.name;
+  document.getElementById('priceModalList').innerHTML =
+    found.map((c, i) => `
+      <div class="price-row ${i === 0 ? 'best' : ''}">
+        <div><b>${escapeHtml(chainLabel(c))}</b><small>${escapeHtml(m[c].item_name)}${m[c].how === 'name' ? ' · לפי שם' : ''}</small></div>
+        <span class="price-val">₪${formatPrice(Number(m[c].price))}</span>
+      </div>`).join('')
+    + missing.map(c => `<div class="price-row none"><div><b>${escapeHtml(chainLabel(c))}</b><small>לא נמצא בסניף</small></div><span class="price-val">-</span></div>`).join('');
+  document.getElementById('priceModalFix').dataset.pid = pid;
+  document.getElementById('priceModal').classList.add('open');
 }
 
 document.addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-pp]');
+  if (chip) { e.stopPropagation(); openPriceModal(chip.dataset.pp); return; }
   if (e.target.closest('[data-open-match]')) { e.stopPropagation(); openMatchModal(); return; }
   if (!e.target.closest('#compareToggle')) return;
   compareOpen = !compareOpen;
   const el = document.getElementById('compareCard');
   if (el) el.innerHTML = compareCardHtml();
+}, true);
+
+document.getElementById('closePriceModal').addEventListener('click', () => document.getElementById('priceModal').classList.remove('open'));
+document.getElementById('priceModalFix').addEventListener('click', (e) => {
+  document.getElementById('priceModal').classList.remove('open');
+  openMatchModal(e.currentTarget.dataset.pid);
 });
 
 // ===== אשף התאמה: לכל מוצר ברשימה מציעים פריטים מהקטלוג =====
@@ -210,8 +266,8 @@ async function suggestFor(name) {
   return [];
 }
 
-async function openMatchModal() {
-  const items = state.products.filter(p => !p.barcode);
+async function openMatchModal(onlyId) {
+  const items = onlyId ? state.products.filter(p => p.id === onlyId) : state.products.filter(p => !p.barcode);
   matchModal.classList.add('open');
   if (!items.length) { matchList.innerHTML = '<p class="edit-hint">כל המוצרים כבר מותאמים 👍</p>'; return; }
   matchList.innerHTML = items.map(p => `
@@ -249,9 +305,6 @@ matchList.addEventListener('click', async (e) => {
 document.getElementById('closeMatchModal').addEventListener('click', () => {
   matchModal.classList.remove('open');
   lastCompareSig = null;
-  compareData = null;
-  const el = document.getElementById('compareCard');
-  if (el) el.innerHTML = compareCardHtml();
   loadCompare();
 });
 
@@ -265,7 +318,7 @@ function productRow(p) {
     <div class="product-row tap-target status-${p.status}" data-id="${p.id}">
       <span class="status-icon">${p.status === 'bought' ? '✓' : (p.status === 'missing' ? '!' : '')}</span>
       ${thumb}
-      <span class="product-name">${escapeHtml(p.name)}</span>
+      <span class="product-name">${escapeHtml(p.name)}${priceChipHtml(p)}</span>
       ${qtyBadge}
       <span class="product-price">${Number(p.price) > 0 ? '₪' + formatPrice(lineTotal(p)) : ''}</span>
     </div>`;

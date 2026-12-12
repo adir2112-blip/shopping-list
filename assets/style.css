@@ -1304,3 +1304,14 @@ body:has(.receipt-bar:not([style*="none"])) {
 .match-opt.skip { color: var(--ink-soft); background: transparent; }
 .match-ok { color: var(--green); font-weight: 600; font-size: 14px; }
 .compare-more { font: inherit; font-size: 14px; font-weight: 600; color: var(--green); background: var(--green-soft); border: none; border-radius: 10px; padding: 9px 12px; width: 100%; margin-top: 8px; cursor: pointer; }
+
+/* ===== מחיר מוצר בכל רשת ===== */
+.product-name .pp-chip { display: block; margin-top: 3px; font: inherit; font-size: 12px; font-weight: 600; color: var(--green); background: var(--green-soft); border: none; border-radius: 8px; padding: 3px 8px; cursor: pointer; width: fit-content; }
+.price-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; max-height: 55vh; overflow-y: auto; }
+.price-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px 12px; }
+.price-row b { display: block; font-size: 15px; }
+.price-row small { display: block; font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+.price-row.best { border-color: var(--green); background: var(--green-soft); }
+.price-row.best b, .price-row.best .price-val { color: var(--green); }
+.price-row.none { opacity: .5; }
+.price-val { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
