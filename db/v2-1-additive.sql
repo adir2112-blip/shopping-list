@@ -143,7 +143,7 @@ create or replace function _purge_empty_family(p_ws text) returns void
 language plpgsql volatile security definer set search_path = public as $$
 begin
   if exists (select 1 from workspace_members where workspace_id = p_ws) then return; end if;
-  delete from storage.objects where bucket_id = 'product-images' and (storage.foldername(name))[1] = p_ws;
+  -- תמונות בתיקיית המשפחה נשארות (Supabase חוסם מחיקה ישירה מ-storage.objects; ניקוי דרך Storage API)
   delete from shopping_history where workspace_id = p_ws;
   delete from products where workspace_id = p_ws;
   delete from categories where workspace_id = p_ws;

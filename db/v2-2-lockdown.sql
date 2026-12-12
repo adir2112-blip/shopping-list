@@ -3,6 +3,18 @@
 -- אחרי זה האתר הישן (כניסה עם PIN) מפסיק לעבוד, וכל משפחה רואה רק את הנתונים שלה.
 -- ============================================
 
+-- 0. תיקון: Supabase חוסם מחיקה ישירה מ-storage.objects, לכן הפונקציה לא נוגעת בתמונות
+create or replace function _purge_empty_family(p_ws text) returns void
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if exists (select 1 from workspace_members where workspace_id = p_ws) then return; end if;
+  delete from shopping_history where workspace_id = p_ws;
+  delete from products where workspace_id = p_ws;
+  delete from categories where workspace_id = p_ws;
+  delete from workspaces where id = p_ws;
+end $$;
+revoke all on function _purge_empty_family(text) from public, anon, authenticated;
+
 -- 1. קודי הזמנה למשפחות הקיימות + ביטול ה-PIN הישן
 update workspaces set join_code = gen_join_code() where join_code is null;
 update workspaces set pin = '';

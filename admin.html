@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F2F4F3">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+<title>ניהול - רשימת קניות</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  body { padding-bottom: 40px; }
+  .admin-wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px 16px; }
+  .stat-num { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-label { font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
+  .toolbar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar .search-box { flex: 1; min-width: 220px; margin: 0; }
+  .toolbar .modal-btn { flex: 0 0 auto; padding: 0 18px; height: 48px; }
+  .fam { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); margin-bottom: 10px; overflow: hidden; }
+  .fam-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
+  .fam-emoji { width: 44px; height: 44px; border-radius: 12px; background: var(--surface-sunken); display: flex; align-items: center; justify-content: center; font-size: 21px; flex-shrink: 0; }
+  .fam-main { flex: 1; min-width: 0; }
+  .fam-name { font-weight: 600; font-size: 16px; }
+  .fam-meta { font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
+  .fam-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; letter-spacing: 2px; background: var(--green-soft); color: var(--green-600); padding: 6px 10px; border-radius: 8px; direction: ltr; user-select: all; }
+  .fam-body { border-top: 1px solid var(--line); padding: 14px 16px; display: none; }
+  .fam.open .fam-body { display: block; }
+  .fam-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .fam-actions .modal-btn { flex: 0 0 auto; height: 40px; padding: 0 14px; font-size: 14px; }
+  .member { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .member:first-child { border-top: none; }
+  .member-info { flex: 1; }
+  .member-id { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--ink-soft); direction: ltr; }
+  .badge { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-sunken); color: var(--ink-2); }
+  .badge.owner { background: var(--green-soft); color: var(--green-600); }
+  .login-card { max-width: 380px; margin: 12vh auto 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); padding: 28px 22px; box-shadow: var(--shadow-raised); }
+  .login-card .modal-row { flex-direction: column; }
+  .muted { color: var(--ink-soft); font-size: 13.5px; }
+</style>
+<script src="assets/vendor/supabase.js"></script>
+</head>
+<body>
+
+<div class="topbar" id="topbar">
+  <div class="topbar-title">ניהול</div>
+  <div class="topbar-actions">
+    <span class="workspace-badge" id="adminEmail"></span>
+    <button class="modal-btn secondary" id="logoutBtn" style="display:none; height:36px; flex:0 0 auto; padding:0 12px; font-size:13px;">יציאה</button>
+  </div>
+</div>
+
+<div class="admin-wrap" id="app"><div class="loading-spinner"></div></div>
+
+<!-- יצירת משפחה -->
+<div class="modal-backdrop" id="createModal">
+  <div class="modal-sheet">
+    <div class="modal-title">משפחה חדשה</div>
+    <p class="muted" style="margin:0 0 12px;">נוצרת משפחה ריקה עם קוד הצטרפות. שולחים את הקוד למשפחה והם מצטרפים מהאפליקציה.</p>
+    <div class="modal-row"><input class="modal-input" id="newName" placeholder="שם המשפחה" maxlength="40"></div>
+    <div class="modal-row"><input class="modal-input" id="newEmoji" placeholder="אימוג'י (לא חובה)" maxlength="4"></div>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" data-close>ביטול</button>
+      <button class="modal-btn primary" id="confirmCreate">יצירה</button>
+    </div>
+  </div>
+</div>
+
+<!-- עריכת שם -->
+<div class="modal-backdrop" id="renameModal">
+  <div class="modal-sheet">
+    <div class="modal-title">עריכת משפחה</div>
+    <div class="modal-row"><input class="modal-input" id="renameName" maxlength="40"></div>
+    <div class="modal-row"><input class="modal-input" id="renameEmoji" maxlength="4"></div>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" data-close>ביטול</button>
+      <button class="modal-btn primary" id="confirmRename">שמירה</button>
+    </div>
+  </div>
+</div>
+
+<!-- אישור פעולה -->
+<div class="modal-backdrop" id="confirmModal">
+  <div class="modal-sheet">
+    <div class="modal-title" id="confirmTitle"></div>
+    <p class="muted" style="margin:0 0 6px; line-height:1.6;" id="confirmText"></p>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" data-close>ביטול</button>
+      <button class="modal-btn danger" id="confirmOk">אישור</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// לקוח נפרד עם אחסון נפרד, כדי שההתחברות כמנהל לא תתערבב עם החשבון של האפליקציה באותו דפדפן
+const SUPABASE_URL = "https://byvirurdinudkelrktna.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ5dmlydXJkaW51ZGtlbHJrdG5hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MTU3NjMsImV4cCI6MjA5NzI5MTc2M30.z9RX7GIix0DCi3N1wZFoMAKDiVjAk25AAA3sb6fw67U";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storageKey: 'shopping-admin-auth' } });
+
+const app = document.getElementById('app');
+let families = [];
+let openId = null;
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+function toast(msg, ms = 2200) {
+  let t = document.querySelector('.toast');
+  if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; requestAnimationFrame(() => t.classList.add('show'));
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms);
+}
+function fmtDate(d) {
+  if (!d) return '—';
+  const dt = new Date(d);
+  const days = Math.floor((Date.now() - dt) / 86400000);
+  if (days === 0) return 'היום';
+  if (days === 1) return 'אתמול';
+  if (days < 30) return `לפני ${days} ימים`;
+  return dt.toLocaleDateString('he-IL');
+}
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModals() { document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open')); }
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeModals));
+document.querySelectorAll('.modal-backdrop').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModals(); }));
+
+let confirmAction = null;
+function askConfirm(title, text, okLabel, fn) {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmText').textContent = text;
+  document.getElementById('confirmOk').textContent = okLabel;
+  confirmAction = fn; openModal('confirmModal');
+}
+document.getElementById('confirmOk').addEventListener('click', async () => {
+  const fn = confirmAction; closeModals();
+  if (fn) await fn();
+});
+
+// ===== התחברות =====
+function renderLogin(msg = '') {
+  document.getElementById('logoutBtn').style.display = 'none';
+  document.getElementById('adminEmail').textContent = '';
+  app.innerHTML = `
+    <div class="login-card">
+      <div class="login-hero-emoji" style="width:60px;height:60px;border-radius:17px;margin-bottom:16px;"></div>
+      <div class="modal-title" style="text-align:center;">כניסת מנהל</div>
+      <form id="loginForm">
+        <div class="modal-row"><input class="modal-input" id="email" type="email" placeholder="מייל" autocomplete="username" dir="ltr" required></div>
+        <div class="modal-row"><input class="modal-input" id="password" type="password" placeholder="סיסמה" autocomplete="current-password" dir="ltr" required></div>
+        <p class="pin-error" id="loginErr" style="${msg ? '' : 'display:none;'}">${esc(msg)}</p>
+        <button class="modal-btn primary" style="width:100%; margin-top:10px;" type="submit">כניסה</button>
+      </form>
+    </div>`;
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { error } = await sb.auth.signInWithPassword({
+      email: document.getElementById('email').value.trim(),
+      password: document.getElementById('password').value,
+    });
+    if (error) return renderLogin('מייל או סיסמה שגויים');
+    boot();
+  });
+}
+
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  await sb.auth.signOut(); renderLogin();
+});
+
+// ===== דשבורד =====
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return renderLogin();
+  const { data: ok } = await sb.rpc('is_admin');
+  if (!ok) { await sb.auth.signOut(); return renderLogin('לחשבון הזה אין הרשאת ניהול'); }
+  document.getElementById('adminEmail').textContent = session.user.email;
+  document.getElementById('logoutBtn').style.display = '';
+  await load();
+}
+
+async function load() {
+  const [{ data: stats, error: e1 }, { data: fams, error: e2 }] = await Promise.all([
+    sb.rpc('admin_stats'), sb.rpc('admin_overview'),
+  ]);
+  if (e1 || e2) { app.innerHTML = `<div class="empty-state"><div class="title">שגיאה בטעינה</div><div class="sub">${esc((e1 || e2).message)}</div></div>`; return; }
+  families = fams;
+  app.innerHTML = `
+    <div class="stats">
+      <div class="stat"><div class="stat-num">${stats.families}</div><div class="stat-label">משפחות</div></div>
+      <div class="stat"><div class="stat-num">${stats.devices}</div><div class="stat-label">מכשירים רשומים</div></div>
+      <div class="stat"><div class="stat-num">${stats.devices_active_7d}</div><div class="stat-label">פעילים ב-7 ימים</div></div>
+      <div class="stat"><div class="stat-num">${stats.trips_30d}</div><div class="stat-label">קניות ב-30 יום</div></div>
+      <div class="stat"><div class="stat-num">${stats.devices_without_family}</div><div class="stat-label">מכשירים בלי משפחה</div></div>
+    </div>
+    <div class="toolbar">
+      <div class="search-box"><span class="search-icon"></span><input class="search-input" id="q" placeholder="חיפוש משפחה או קוד..."></div>
+      <button class="modal-btn primary" id="newFamilyBtn">+ משפחה חדשה</button>
+    </div>
+    <div id="list"></div>`;
+  document.getElementById('q').addEventListener('input', renderList);
+  document.getElementById('newFamilyBtn').addEventListener('click', () => {
+    document.getElementById('newName').value = ''; document.getElementById('newEmoji').value = '';
+    openModal('createModal'); setTimeout(() => document.getElementById('newName').focus(), 150);
+  });
+  renderList();
+}
+
+function renderList() {
+  const q = (document.getElementById('q').value || '').trim().toLowerCase();
+  const list = document.getElementById('list');
+  const rows = families.filter(f => !q || f.name.toLowerCase().includes(q) || (f.join_code || '').toLowerCase().includes(q));
+  if (!rows.length) { list.innerHTML = '<div class="empty-state"><div class="title">אין תוצאות</div></div>'; return; }
+  list.innerHTML = rows.map(f => `
+    <div class="fam ${openId === f.id ? 'open' : ''}" data-id="${esc(f.id)}">
+      <div class="fam-head" data-toggle="${esc(f.id)}">
+        <div class="fam-emoji">${esc(f.emoji)}</div>
+        <div class="fam-main">
+          <div class="fam-name">${esc(f.name)}</div>
+          <div class="fam-meta">${f.members} מכשירים · ${f.products} מוצרים · ${f.trips} קניות · פעילות אחרונה: ${fmtDate(f.last_change)}</div>
+        </div>
+        <span class="fam-code">${esc(f.join_code || '—')}</span>
+      </div>
+      <div class="fam-body">
+        <div class="fam-actions">
+          <button class="modal-btn secondary" data-share="${esc(f.id)}">שליחת קוד בוואטסאפ</button>
+          <button class="modal-btn secondary" data-rename="${esc(f.id)}">עריכת שם</button>
+          <button class="modal-btn secondary" data-regen="${esc(f.id)}">החלפת קוד</button>
+          <button class="modal-btn danger" data-delete="${esc(f.id)}">מחיקת משפחה</button>
+        </div>
+        <div class="muted" style="margin-bottom:6px;">נוצרה ${fmtDate(f.created_at)} · ${f.active_products} מוצרים ברשימה הפעילה · קנייה אחרונה: ${fmtDate(f.last_trip)}</div>
+        <div data-members="${esc(f.id)}"><div class="loading-spinner" style="margin:16px auto;"></div></div>
+      </div>
+    </div>`).join('');
+
+  list.querySelectorAll('[data-toggle]').forEach(h => h.addEventListener('click', () => {
+    const id = h.dataset.toggle;
+    openId = openId === id ? null : id;
+    renderList();
+  }));
+  list.querySelectorAll('[data-share]').forEach(b => b.addEventListener('click', () => shareCode(byId(b.dataset.share))));
+  list.querySelectorAll('[data-rename]').forEach(b => b.addEventListener('click', () => openRename(byId(b.dataset.rename))));
+  list.querySelectorAll('[data-regen]').forEach(b => b.addEventListener('click', () => {
+    const f = byId(b.dataset.regen);
+    askConfirm('החלפת קוד', `הקוד הנוכחי של "${f.name}" יפסיק לעבוד להצטרפות. מכשירים שכבר מחוברים נשארים מחוברים.`, 'החלפה', async () => {
+      const { error } = await sb.rpc('admin_regenerate_code', { p_ws: f.id });
+      if (error) return toast('שגיאה: ' + error.message);
+      toast('נוצר קוד חדש'); load();
+    });
+  }));
+  list.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', () => {
+    const f = byId(b.dataset.delete);
+    askConfirm('מחיקת משפחה', `"${f.name}" תימחק לצמיתות, כולל ${f.products} מוצרים, ${f.trips} קניות בהיסטוריה ותמונות. כל המכשירים שלה ינותקו. אי אפשר לבטל.`, 'מחיקה לצמיתות', async () => {
+      const { error } = await sb.rpc('admin_delete_family', { p_ws: f.id });
+      if (error) return toast('שגיאה: ' + error.message);
+      toast('המשפחה נמחקה'); openId = null; load();
+    });
+  }));
+  if (openId) loadMembers(openId);
+}
+
+function byId(id) { return families.find(f => f.id === id); }
+
+async function loadMembers(wsId) {
+  const box = document.querySelector(`[data-members="${CSS.escape(wsId)}"]`);
+  if (!box) return;
+  const { data, error } = await sb.rpc('admin_family_members', { p_ws: wsId });
+  if (error) { box.innerHTML = `<p class="pin-error">${esc(error.message)}</p>`; return; }
+  if (!data.length) { box.innerHTML = '<p class="muted">אין מכשירים מחוברים. שלחו את הקוד למשפחה.</p>'; return; }
+  box.innerHTML = data.map((m, i) => `
+    <div class="member">
+      <div class="member-info">
+        <div>מכשיר ${i + 1} <span class="badge ${m.role === 'owner' ? 'owner' : ''}">${m.role === 'owner' ? 'יוצר הרשימה' : 'חבר'}</span></div>
+        <div class="muted">הצטרף ${fmtDate(m.joined_at)} · נראה לאחרונה ${fmtDate(m.last_seen)}</div>
+        <div class="member-id">${esc(m.user_id.slice(0, 8))}</div>
+      </div>
+      <button class="modal-btn danger" style="flex:0 0 auto; height:36px; padding:0 12px; font-size:13px;" data-remove="${esc(m.user_id)}">ניתוק</button>
+    </div>`).join('');
+  box.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {
+    askConfirm('ניתוק מכשיר', 'המכשיר יפסיק לראות את הרשימה של המשפחה. כדי לחזור הוא יצטרך את הקוד מחדש.', 'ניתוק', async () => {
+      const { error } = await sb.rpc('admin_remove_member', { p_ws: wsId, p_user: b.dataset.remove });
+      if (error) return toast('שגיאה: ' + error.message);
+      toast('המכשיר נותק'); load();
+    });
+  }));
+}
+
+function shareCode(f) {
+  const link = `https://adir2112-blip.github.io/shopping-list/login.html?join=${encodeURIComponent(f.join_code)}`;
+  const text = `הצטרפו לרשימת הקניות "${f.name}" ${f.emoji}\nלחצו על הקישור: ${link}\nאו הקלידו באפליקציה את הקוד: ${f.join_code}`;
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+}
+
+let renameId = null;
+function openRename(f) {
+  renameId = f.id;
+  document.getElementById('renameName').value = f.name;
+  document.getElementById('renameEmoji').value = f.emoji;
+  openModal('renameModal');
+}
+document.getElementById('confirmRename').addEventListener('click', async () => {
+  const { error } = await sb.rpc('admin_update_family', {
+    p_ws: renameId, p_name: document.getElementById('renameName').value.trim(), p_emoji: document.getElementById('renameEmoji').value.trim(),
+  });
+  if (error) return toast('שגיאה: ' + error.message);
+  closeModals(); toast('נשמר'); load();
+});
+
+document.getElementById('confirmCreate').addEventListener('click', async () => {
+  const name = document.getElementById('newName').value.trim();
+  if (!name) return toast('יש להזין שם');
+  const { data, error } = await sb.rpc('admin_create_family', { p_name: name, p_emoji: document.getElementById('newEmoji').value.trim() });
+  if (error) return toast('שגיאה: ' + error.message);
+  closeModals(); openId = data.id; toast(`נוצרה. הקוד: ${data.join_code}`, 4000); load();
+});
+
+boot();
+</script>
+</body>
+</html>
