@@ -166,7 +166,7 @@ function editProductRow(p) {
     <div class="product-row edit-row tap-row ${p.in_active_list ? 'is-active' : ''}" data-id="${p.id}" data-sort="${p.sort_order}" data-active-tap="${p.id}">
       <input type="checkbox" class="active-checkbox" data-active-toggle="${p.id}" ${p.in_active_list ? 'checked' : ''} aria-label="להוסיף לרשימה">
       ${thumb}
-      <span class="product-name-display">${escapeHtml(p.name)}${editPriceChip(p)}</span>
+      <span class="product-name-display">${escapeHtml(p.name)}${p.note ? `<span class="product-note">${escapeHtml(p.note)}</span>` : ''}${editPriceChip(p)}</span>
       <span class="product-qty-display">${Number(p.quantity) !== 1 ? `× ${formatQuantity(p.quantity)}` : ''}</span>
       <span class="product-price-display">${Number(p.price) > 0 ? '₪' + formatPrice(lineTotal(p)) : ''}</span>
       <span class="product-edit-pencil" data-edit-product="${p.id}" title="עריכה"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
@@ -813,6 +813,7 @@ const editProductModal = document.getElementById('editProductModal');
 const editProductName = document.getElementById('editProductName');
 const editProductQty = document.getElementById('editProductQty');
 const editProductPrice = document.getElementById('editProductPrice');
+const editProductNote = document.getElementById('editProductNote');
 let editingProductId = null;
 let editingBarcode = null; // הברקוד שנבחר במודל (נשמר רק בלחיצה על שמירה)
 
@@ -824,6 +825,7 @@ function openProductEditModal(productId) {
   editProductName.value = product.name;
   editProductQty.value = formatQuantity(product.quantity);
   editProductPrice.value = Number(product.price).toFixed(2);
+  editProductNote.value = product.note || '';
   renderLinkButton();
   editProductModal.classList.add('open');
   setTimeout(() => editProductName.focus(), 100);
@@ -845,10 +847,20 @@ document.getElementById('editProductDelete').addEventListener('click', async (e)
   const id = editingProductId;
   editProductModal.classList.remove('open');
   btn.dataset.armed = ''; btn.textContent = 'מחיקת מוצר';
+  const removed = state.products.find(p => p.id === id);
   state.products = state.products.filter(p => p.id !== id);
   render();
-  try { await DataLayer.deleteProduct(id); showToast('המוצר נמחק'); }
-  catch (err) { console.error(err); showToast('שגיאה במחיקה'); loadData(); }
+  // מחיקה בפועל רק אחרי 5 שניות, כדי שאפשר יהיה לבטל
+  let undone = false;
+  undoToast(`${removed ? removed.name : 'המוצר'} נמחק`, () => {
+    undone = true;
+    if (removed) { state.products.push(removed); render(); }
+  });
+  setTimeout(async () => {
+    if (undone) return;
+    try { await DataLayer.deleteProduct(id); }
+    catch (err) { console.error(err); showToast('שגיאה במחיקה'); loadData(); }
+  }, 5200);
 });
 
 document.getElementById('cancelEditProduct').addEventListener('click', () => {
@@ -873,10 +885,12 @@ document.getElementById('confirmEditProduct').addEventListener('click', async ()
   product.name = name;
   product.quantity = qty;
   product.price = price;
+  const note = editProductNote.value.trim() || null;
+  product.note = note;
 
   try {
     product.barcode = editingBarcode;
-    await DataLayer.updateProduct(editingProductId, { name, quantity: qty, price, barcode: editingBarcode });
+    await DataLayer.updateProduct(editingProductId, { name, quantity: qty, price, barcode: editingBarcode, note });
     editProductModal.classList.remove('open');
     render();
   } catch (err) {

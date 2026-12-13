@@ -274,6 +274,25 @@ const DataLayer = {
 };
 
 // ===== Toast helper =====
+// הודעה עם כפתור "ביטול" (כמו ב-AnyList): onUndo נקרא אם לוחצים תוך הזמן
+function undoToast(message, onUndo, duration = 5000) {
+  let t = document.getElementById('undoToast');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'undoToast'; t.className = 'undo-toast';
+    t.innerHTML = '<span></span><button type="button">ביטול</button>';
+    document.body.appendChild(t);
+  }
+  t.querySelector('span').textContent = message;
+  const btn = t.querySelector('button');
+  const fresh = btn.cloneNode(true); btn.replaceWith(fresh);
+  let done = false;
+  fresh.addEventListener('click', () => { if (done) return; done = true; t.classList.remove('show'); onUndo(); });
+  requestAnimationFrame(() => t.classList.add('show'));
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { done = true; t.classList.remove('show'); }, duration);
+  return () => done;
+}
+
 function showToast(message, duration = 2000) {
   let toast = document.querySelector('.toast');
   if (!toast) {

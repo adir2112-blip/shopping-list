@@ -273,6 +273,45 @@ async function loadCompare() {
   render();
 }
 
+// גרף מחיר לאורך זמן (חצי שנה) בחלון המחירים
+const TREND_COLORS = { rami_levy: '#1A4A9C', shufersal: '#E2001A', yohananof: '#F39200', victory: '#6A2C91', yesh_hesed: '#00A651' };
+async function loadTrend(pid, rows) {
+  const list = document.getElementById('priceModalList');
+  let box = document.getElementById('priceTrend');
+  if (!box) { box = document.createElement('div'); box.id = 'priceTrend'; box.className = 'price-trend'; }
+  list.after(box);
+  box.innerHTML = '';
+  if (!rows.length) return;
+  const items = rows.map(r => ({ chain: r.chain, store_id: r.store_id, code: r.code }));
+  const { data, error } = await supabaseClient.rpc('price_trend', { p_items: items });
+  if (error || document.getElementById('priceModalFix').dataset.pid !== pid) return;
+  const pts = (data || []).map(d => ({ chain: d.chain, t: new Date(d.day).getTime(), v: Math.min(Number(d.price), d.promo_price != null ? Number(d.promo_price) : Infinity) }));
+  const days = new Set(pts.map(p => p.t));
+  if (days.size < 2) {
+    box.innerHTML = '<div class="trend-title">מחיר לאורך זמן</div><p class="trend-empty">התחלנו לשמור את היסטוריית המחירים ב-13.12. הגרף יתמלא עם הזמן.</p>';
+    return;
+  }
+  const W = 320, H = 110, P = 6;
+  const t0 = Math.min(...pts.map(p => p.t)), t1 = Math.max(Date.now(), ...pts.map(p => p.t));
+  const v0 = Math.min(...pts.map(p => p.v)) * 0.97, v1 = Math.max(...pts.map(p => p.v)) * 1.03;
+  const X = t => P + (W - 2 * P) * (t - t0) / Math.max(1, t1 - t0);
+  const Y = v => H - P - (H - 2 * P) * (v - v0) / Math.max(0.01, v1 - v0);
+  const by = {};
+  pts.forEach(p => (by[p.chain] = by[p.chain] || []).push(p));
+  const lines = Object.entries(by).map(([c, arr]) => {
+    // מדרגות: המחיר נשאר עד השינוי הבא, וממשיך עד היום
+    let d = '', prev = null;
+    arr.forEach(p => { d += prev ? ` H${X(p.t).toFixed(1)} V${Y(p.v).toFixed(1)}` : `M${X(p.t).toFixed(1)} ${Y(p.v).toFixed(1)}`; prev = p; });
+    d += ` H${X(t1).toFixed(1)}`;
+    return `<path d="${d}" fill="none" stroke="${TREND_COLORS[c] || '#475A52'}" stroke-width="2.4" stroke-linejoin="round"/>`;
+  }).join('');
+  const fmt = t => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
+  box.innerHTML = `<div class="trend-title">מחיר לאורך זמן</div>
+    <svg viewBox="0 0 ${W} ${H}" class="trend-svg" preserveAspectRatio="none">${lines}</svg>
+    <div class="trend-axis"><span>${fmt(t0)}</span><span>היום</span></div>
+    <div class="trend-legend">${Object.keys(by).map(c => `<span><i style="background:${TREND_COLORS[c] || '#475A52'}"></i>${escapeHtml(chainLabel(c))}</span>`).join('')}</div>`;
+}
+
 // חלון מחירי מוצר בכל הרשתות
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-watch]');
@@ -315,6 +354,7 @@ function openPriceModal(pid) {
     + missing.map(c => `<div class="price-row none"><div><b>${escapeHtml(chainLabel(c))}</b><small>לא נמצא בסניף</small></div><span class="price-val">-</span></div>`).join('');
   document.getElementById('priceModalFix').dataset.pid = pid;
   document.getElementById('priceModal').classList.add('open');
+  loadTrend(pid, found.map(c => m[c]));
 }
 
 document.addEventListener('click', (e) => {
@@ -399,10 +439,18 @@ function productRow(p) {
     <div class="product-row tap-target status-${p.status}" data-id="${p.id}">
       <span class="status-icon">${p.status === 'bought' ? '✓' : (p.status === 'missing' ? '!' : '')}</span>
       ${thumb}
-      <span class="product-name">${escapeHtml(p.name)}${priceChipHtml(p)}</span>
+      <span class="product-name">${escapeHtml(p.name)}${p.note ? `<span class="product-note">${escapeHtml(p.note)}</span>` : ''}${priceChipHtml(p)}</span>
       ${qtyBadge}
       <span class="product-price">${Number(p.price) > 0 ? '₪' + formatPrice(lineTotal(p)) : ''}</span>
     </div>`;
+}
+
+function offerUndo(product, prev, msg) {
+  if (typeof undoToast !== 'function') return;
+  undoToast(msg, async () => {
+    product.status = prev; render();
+    try { await DataLayer.updateProduct(product.id, { status: prev }); } catch (e) { console.error(e); }
+  });
 }
 
 function escapeHtml(str) {
@@ -449,8 +497,10 @@ function bindEvents() {
                   : product.status === 'bought' ? 'missing'
                   : 'pending';
 
+      const prev = product.status;
       product.status = next; // optimistic update
       haptic(next === 'bought' ? 12 : 8);
+      if (next === 'missing') offerUndo(product, prev, `${product.name} סומן כחסר`);
       if (next !== 'pending' && window.Presence) Presence.markShopping();
       render();
 
@@ -482,7 +532,9 @@ function bindEvents() {
       const product = state.products.find(p => p.id === el.dataset.id);
       if (!product) return;
       const next = product.status === 'missing' ? 'pending' : 'missing';
+      const prev = product.status;
       product.status = next;
+      offerUndo(product, prev, next === 'missing' ? `${product.name} סומן כחסר` : `${product.name} חזר לרשימה`);
       haptic([10, 40, 10]);
       if (window.Presence) Presence.markShopping();
       render();

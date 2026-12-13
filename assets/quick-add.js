@@ -81,9 +81,11 @@
     let added = 0, activated = 0;
     let generalCat = null;
     for (const it of items) {
-      const ex = findExisting(it.name, products);
+      const ex = (it.barcode && products.find(p => p.barcode === it.barcode)) || findExisting(it.name, products);
       if (ex) {
-        await DataLayer.updateProduct(ex.id, { in_active_list: true, status: 'pending', quantity: it.qty });
+        const patch = { in_active_list: true, status: 'pending', quantity: it.qty };
+        if (it.barcode && !ex.barcode) patch.barcode = it.barcode;
+        await DataLayer.updateProduct(ex.id, patch);
         activated++;
         continue;
       }
@@ -98,6 +100,7 @@
       }
       const maxSort = products.filter(p => p.category_id === cat.id).reduce((m, p) => Math.max(m, p.sort_order), -1);
       const np = await DataLayer.addProduct(cat.id, it.name, 0, maxSort + 1, { quantity: it.qty, inActiveList: true });
+      if (it.barcode) { await DataLayer.updateProduct(np.id, { barcode: it.barcode }); np.barcode = it.barcode; }
       products.push(np);
       added++;
     }
@@ -118,6 +121,7 @@
         <textarea class="modal-input qa-text" id="qaText" rows="5" placeholder="חלב&#10;2 במבה&#10;עגבניות, מלפפונים"></textarea>
         <div class="qa-preview" id="qaPreview"></div>
         <div class="modal-actions">
+          <button class="modal-btn secondary qa-scan" id="qaScan" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>סריקה</button>
           <button class="modal-btn secondary" id="qaPaste" type="button">הדבקה</button>
           <button class="modal-btn primary" id="qaAdd" type="button" disabled>הוספה</button>
         </div>
@@ -137,6 +141,21 @@
     el.querySelector('#qaPaste').addEventListener('click', async () => {
       try { const t = await navigator.clipboard.readText(); if (t) { txt.value = (txt.value ? txt.value + '\n' : '') + t; refresh(); } }
       catch { txt.focus(); if (window.showToast) showToast('לחיצה ארוכה בתיבה ואז "הדבק"'); }
+    });
+    el.querySelector('#qaScan').addEventListener('click', () => {
+      if (!window.Scanner) return;
+      el.classList.remove('open');
+      let count = 0;
+      Scanner.scan(async (code) => {
+        const { data } = await supabaseClient.rpc('find_barcode', { p_code: code });
+        const hit = data && data[0];
+        if (!hit) return `הברקוד ${code} לא נמצא במאגר הסופרים`;
+        const name = hit.name.replace(/\s+/g, ' ').trim();
+        await addItems([{ name, qty: 1, barcode: hit.code }]);
+        count++;
+        if (typeof window.loadData === 'function') window.loadData();
+        return `✓ נוסף: ${name}${count > 1 ? ` (${count} מוצרים)` : ''}`;
+      }, { title: 'סריקה לרשימה', hint: 'סורקים מוצר שנגמר בבית והוא נכנס לרשימה, עם המחיר המדויק' });
     });
     addBtn.addEventListener('click', async () => {
       const items = parseItems(txt.value);
